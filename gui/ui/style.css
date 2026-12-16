@@ -261,3 +261,22 @@ h2.seccion .chip { order: 6; }
   main { padding: 20px 18px 30px; }
   .resumen { grid-template-columns: 1fr 1fr; }
 }
+
+/* Ventanas estrechas (p. ej. en mosaico junto a otra): filas como tarjetas de dos columnas */
+@media (max-width: 640px) {
+  main { padding: 16px 12px 24px; }
+  .cabecera { margin-bottom: 14px; }
+  .cabecera h1 { font-size: 23px; }
+  .cabecera .lado { text-align: left; flex-wrap: wrap; }
+  .resumen { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .resumen > :nth-child(3), .resumen .limites { grid-column: 1 / -1; }
+  .alerta .fila { grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; }
+  .alerta .fila .boton { grid-column: 1 / -1; justify-self: start; }
+  .fila-s.cab { display: none; }
+  .fila-s { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding-block: 10px; }
+  .fila-s > :first-child { grid-area: 1 / 1; }
+  .fila-s > .c.num:not(.medio) { grid-area: 1 / 2; }
+  .fila-s > .nombre { grid-column: 1 / -1; }
+  .fila-s > .ctx { min-width: 92px; }
+  .detalle .datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

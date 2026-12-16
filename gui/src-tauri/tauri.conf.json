@@ -18,7 +18,7 @@
         "title": "ZeroAgents",
         "width": 1320,
         "height": 860,
-        "minWidth": 720,
+        "minWidth": 380,
         "minHeight": 480,
         "backgroundColor": "#080b10"
       }

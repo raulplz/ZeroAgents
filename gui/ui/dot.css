@@ -190,3 +190,8 @@
   [data-estilo="dot"] .lateral { width: 64px; }
   [data-estilo="dot"] .marca::before { font: var(--px-g) var(--letra); color: var(--tinta); }
 }
+
+@media (max-width: 640px) {
+  [data-estilo="dot"] .fila-s { border-bottom: 1px dashed var(--borde); }
+  [data-estilo="dot"] .cabecera h1 { font-size: calc(var(--px-t) * 2); }
+}
