@@ -1,13 +1,14 @@
 # ❄ ZeroAgents
 
-Panel Frost de sesiones locales de Codex CLI. La terminal en Python y la aplicación de escritorio en Rust (Tauri 2 y Leptos) usan el mismo lector de sesiones. El modo Work prepara un equipo y su plan a partir de una descripción.
+Panel Frost de tus agentes de IA en local: Claude Code, Codex CLI y OpenCode (con DeepSeek, OpenRouter o modelos locales de Ollama, LM Studio o llama.cpp), todos a la vez. La terminal en Python y la aplicación de escritorio en Rust (Tauri 2 y Leptos) usan el mismo lector de sesiones. El modo Work prepara un equipo y su plan a partir de una descripción.
 
 ## Instalación
 
-Necesitas Codex CLI con una sesión iniciada y Python 3.11 o superior con uv. La GUI necesita Rust, Trunk y cargo-tauri. Usa mise para la cadena de herramientas del proyecto.
+Necesitas Python 3.11 o superior con uv y al menos uno de los agentes: Claude Code, Codex CLI u OpenCode. La GUI necesita Rust, Trunk y cargo-tauri. Usa mise para la cadena de herramientas del proyecto.
 
 ```bash
 ./install.sh ambas --build
+zeroagents install   # solo si usas Claude Code: conecta sus hooks y su statusline
 zeroagents doctor
 zeroagents list
 zeroagents --work
@@ -17,15 +18,35 @@ Puedes instalar solo la terminal con `./install.sh tui` o el escritorio con `./i
 
 ## Monitor
 
-Abre `zeroagents` o `zeroagents-gui`. En la terminal pulsa `w` para entrar en Work, `a` para mostrar sesiones antiguas, `f` para enfocar una ventana cuando se conoce el proceso y `q` para salir. Para scripts usa `zeroagents list --json`.
+Abre `zeroagents` o `zeroagents-gui`. En la terminal pulsa `w` para entrar en Work, `s` para los ajustes, `a` para mostrar sesiones antiguas, `f` para enfocar una ventana cuando se conoce el proceso y `q` para salir. Para scripts usa `zeroagents list --json`.
 
 La GUI sigue el tema de ZerØLayer (`~/.config/zerolayer/theme.json`). Con un tema de la familia ZERØ Dot (`zero-dot`, `zero-dot-green`, `-amber`, `-ice`, `-red`, `-paper`) cambia al estilo Dot (`gui/ui/dot.css`): trama de puntos, Departure Mono a tamaños nítidos, cajas de 1 px y medidores de puntos. Con otro tema se queda en Frost. La fuente incluida es un recorte de Departure Mono con licencia SIL OFL 1.1 (`gui/ui/fuentes/OFL.txt`).
 
 El lector consulta metadatos de los registros locales en `$CODEX_HOME/sessions` (por defecto `~/.codex/sessions`). El formato interno puede cambiar. Se lee la cabecera y hasta 512 KiB del final por sesión. Algunos datos pueden faltar. Sin un proceso identificable se considera reciente una sesión durante 15 minutos. Con `--all` se incluyen las últimas 24 horas. Los estados de actividad son aproximados. El contexto es una estimación a partir del último uso disponible. Los límites solo se muestran si el registro identifica sus ventanas. El coste queda sin estimar.
 
+### Plataformas
+
+- **Claude Code**: estado, modelo, tokens y límites de 5 h y semanales salen de sus hooks y de la statusline, que `zeroagents install` conecta envolviendo la tuya (`zeroagents uninstall` la deja como estaba). Sin `install` no aparece.
+- **Codex CLI**: se lee de sus registros, como se explica arriba; los límites, de los eventos de uso.
+- **OpenCode**: se lee de `~/.local/share/opencode` (o `$XDG_DATA_HOME/opencode`), en la base `opencode.db` de las versiones nuevas o en `storage/` de las antiguas. Solo metadatos: título, carpeta, modelo, tokens y coste; nunca el texto. Con un proveedor local (Ollama, LM Studio, llama.cpp…) el modelo sale como «modelo · local». OpenCode no da límites de cuenta. El formato no está documentado y puede cambiar: lo que no se entienda se ignora. Con otra carpeta, `ZEROAGENTS_OPENCODE_DIR`.
+
+Si un lector falla, el resto sigue y el error va a stderr. `zeroagents doctor` dice qué plataformas encuentra.
+
+### Ajustes
+
+Tú decides qué agentes salen y de cuáles se ven los límites de 5 h y semanales en la cabecera. En la terminal, `s` abre los ajustes (espacio marca, Tab cambia de lista); desde la línea de órdenes:
+
+```bash
+zeroagents ajustes                        # cómo está
+zeroagents ajustes limites codex=no       # sin los límites de Codex
+zeroagents ajustes agentes opencode=no    # sin las sesiones de OpenCode
+```
+
+Se guardan en `~/.config/zeroagents/config.json` (o `ZEROAGENTS_CONFIG`) y se aplican al momento en la terminal, la GUI y `list --json`. Por defecto sale todo.
+
 ### Avisos y eventos opcionales
 
-Revisa [extras/hooks.json](extras/hooks.json) e integra sus eventos en tu archivo de hooks de Codex sin sobrescribir otros. La plantilla presupone que el ejecutable está en `~/.local/bin`. Revisa las definiciones en `/hooks` según la [guía de OpenAI](https://developers.openai.com/codex/hooks/). El monitor básico funciona sin estos permisos.
+Para Codex, revisa [extras/hooks.json](extras/hooks.json) e integra sus eventos en tu archivo de hooks de Codex sin sobrescribir otros. La plantilla presupone que el ejecutable está en `~/.local/bin`. Revisa las definiciones en `/hooks` según la [guía de OpenAI](https://developers.openai.com/codex/hooks/). El monitor básico funciona sin estos permisos.
 
 Los hooks registran cambios de estado y el inicio o fin de un subagente. No aprueban acciones ni guardan prompts o respuestas. La GUI puede avisar de esperas. Para ver los eventos globales usa `zeroagents messages --all-sessions -f`. Un evento de fin no demuestra que la tarea haya tenido éxito.
 
@@ -55,7 +76,7 @@ mise exec -- cargo test --workspace
 mise exec -- cargo tauri build --no-bundle
 ```
 
-Aísla HOME, CODEX_HOME, los directorios de uv y todas las variables XDG al probar instaladores. Verificados el lector con sesiones reales, el intercambio Python/Rust, la escritura de perfiles y la compilación. La prueba del arquitecto simula la respuesta de Codex. Sigue pendiente validar el ciclo completo con delegación y avisos reales.
+Aísla HOME, CODEX_HOME, los directorios de uv y todas las variables XDG al probar instaladores. Verificados los lectores de Claude Code y Codex con sesiones reales, el de OpenCode con datos de prueba (aún no con una instalación real), el intercambio Python/Rust, la escritura de perfiles y la compilación. La prueba del arquitecto simula la respuesta de Codex. Sigue pendiente validar el ciclo completo con delegación y avisos reales.
 
 ## Licencia
 
