@@ -1,4 +1,5 @@
-"""CLI de ZeroAgents para Codex. Conserva las entradas de hooks heredadas."""
+"""Punto de entrada. Los subcomandos `hook` y `statusline` los llaman Claude Code y Codex
+a menudo, así que solo importan lo imprescindible (nada de Textual)."""
 
 from __future__ import annotations
 
@@ -89,10 +90,11 @@ def cmd_list(args) -> int:
     if not snap.agents:
         print("No hay agentes abiertos.")
         return 0
-    rows = [("ESTADO", "AGENTE", "MODELO", "ESFUERZO", "MODO", "CONTEXTO", "TOKENS", "COSTE", "HACE")]
+    rows = [("ESTADO", "DE", "AGENTE", "MODELO", "ESFUERZO", "MODO", "CONTEXTO", "TOKENS", "COSTE", "HACE")]
     for a in snap.agents:
         rows.append((
-            f"{fmt.ICONS[a.status]} {a.status.value}", fmt.clip(a.name, 28), fmt.model(a.model),
+            f"{fmt.ICONS[a.status]} {a.status.value}", fmt.PLATFORMS.get(a.platform, a.platform),
+            fmt.clip(a.name, 28), fmt.model(a.model),
             fmt.effort(a.effort), fmt.mode(a.mode),
             "—" if a.usage.context_pct is None else f"{a.usage.context_pct:.0f}%",
             fmt.tokens(a.usage.input_tokens + a.usage.output_tokens),
@@ -101,6 +103,10 @@ def cmd_list(args) -> int:
     widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
     for r in rows:
         print("  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip())
+    for platform, lim in snap.limits.items():
+        partes = [f"{k} {v:.0f}%" for k, v in (("5 h", lim.five_hour_pct), ("semana", lim.seven_day_pct)) if v is not None]
+        if partes:
+            print(f"\nLímites de {fmt.PLATFORMS.get(platform, platform)}: {' · '.join(partes)}")
     for a in snap.agents:
         if a.status.needs_you:
             print(f"\n⚠ {a.name}: {a.attention_msg or 'te necesita'}")
@@ -142,13 +148,93 @@ def cmd_messages(args) -> int:
     return 0
 
 
+def cmd_install(args) -> int:
+    """Conecta Claude Code (hooks y statusline, de donde salen su estado y sus límites).
+    Codex y OpenCode se leen de sus archivos y no necesitan nada."""
+    from zeroagents.install import install
+    from zeroagents.paths import claude_dir
+
+    if not claude_dir().is_dir():
+        print("· Claude Code no está instalado: no hay nada que conectar. Codex y OpenCode se leen solos.")
+        return 0
+    for note in install(notify=not args.no_notify, statusline=not args.no_statusline):
+        print("·", note)
+    print("Las sesiones de Claude Code ya abiertas cogen los hooks al recargar la configuración;"
+          " si no aparecen, reinícialas.")
+    return 0
+
+
+def cmd_uninstall(args) -> int:
+    from zeroagents.install import uninstall
+    from zeroagents.paths import claude_dir
+
+    if not claude_dir().is_dir():
+        print("· Nada que quitar: Claude Code no está instalado.")
+        return 0
+    for note in uninstall():
+        print("·", note)
+    return 0
+
+
 def cmd_doctor(args) -> int:
     import shutil
+    from zeroagents import config
+    from zeroagents.adapters import ADAPTERS
     from zeroagents.adapters.codex import sessions
-    cli = shutil.which("codex")
-    print("Codex CLI:", cli or "no disponible")
-    print("Registro local:", sessions(), "disponible" if sessions().is_dir() else "sin sesiones")
-    return 0 if cli else 1
+    from zeroagents.adapters.opencode import data_dir
+    from zeroagents.paths import claude_dir
+
+    cfg = config.load()
+    def estado(p):
+        lim = "" if not ADAPTERS[p].has_limits else \
+            ", con límites" if config.enabled(cfg, "limites", p) else ", límites ocultos"
+        return ("sale" if config.enabled(cfg, "agentes", p) else "oculto") + lim
+    print(f"Ajustes: {config.config_path()}")
+    if claude_dir().is_dir():
+        from zeroagents.install import status
+        st = status()
+        faltan = f" (faltan: {', '.join(st['missing_hooks'])})" if st["missing_hooks"] else ""
+        print(f"Claude Code [{estado('claude-code')}]: hooks {len(st['hooks'])}/"
+              f"{len(st['hooks']) + len(st['missing_hooks'])}{faltan}, statusline "
+              f"{'conectada' if st['statusline'] else 'sin conectar (sin ella no hay límites)'}")
+    else:
+        print(f"Claude Code [{estado('claude-code')}]: no instalado")
+    print(f"Codex [{estado('codex')}]: {shutil.which('codex') or 'no instalado'}; sesiones en {sessions()}"
+          f"{'' if sessions().is_dir() else ' (no hay)'}")
+    od = data_dir()
+    formato = "opencode.db" if (od / "opencode.db").is_file() else "storage/" if (od / "storage").is_dir() else None
+    print(f"OpenCode [{estado('opencode')}]: {shutil.which('opencode') or 'no instalado'}; "
+          f"{f'sesiones en {od / formato}' if formato else 'sin sesiones todavía'}")
+    return 0
+
+
+def cmd_ajustes(args) -> int:
+    """zeroagents ajustes                      → enseña los ajustes
+    zeroagents ajustes agentes opencode=no    → oculta OpenCode del panel
+    zeroagents ajustes limites codex=no       → no enseña los límites de Codex"""
+    from zeroagents import config
+    from zeroagents.adapters import ADAPTERS
+
+    if not args.seccion:
+        cfg = config.load()
+        print(f"{'AGENTE':<14}{'SALE':<7}LÍMITES")
+        for p in ADAPTERS:
+            si = lambda s: "sí" if config.enabled(cfg, s, p) else "no"
+            print(f"{p:<14}{si('agentes'):<7}{si('limites') if ADAPTERS[p].has_limits else '—'}")
+        print(f"\n{config.config_path()}")
+        return 0
+    valores = {}
+    for par in args.valores:
+        nombre, _, v = par.partition("=")
+        if nombre not in ADAPTERS or v.lower() not in ("si", "sí", "no", "on", "off", "true", "false", "1", "0"):
+            print(f"No entiendo «{par}»: usa <agente>=sí|no con {', '.join(ADAPTERS)}", file=sys.stderr)
+            return 2
+        valores[nombre] = v.lower() in ("si", "sí", "on", "true", "1")
+    if not valores:
+        print("Di qué cambiar, p. ej.: zeroagents ajustes limites codex=no", file=sys.stderr)
+        return 2
+    config.set_values(args.seccion, valores)
+    return cmd_ajustes(argparse.Namespace(seccion=None, valores=[]))
 
 
 def cmd_tui(args) -> int:
@@ -369,12 +455,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--chain", help="statusline original a la que pasar los datos")
     p.set_defaults(func=cmd_statusline)
 
-    p = sub.add_parser("install", help="comprueba Codex, sin modificar la configuración")
+    p = sub.add_parser("install", help="conecta Claude Code (Codex y OpenCode no necesitan nada)")
     p.add_argument("--no-notify", action="store_true", help="sin notificaciones de escritorio")
     p.add_argument("--no-statusline", action="store_true", help="no tocar la statusline")
-    p.set_defaults(func=cmd_doctor)
+    p.set_defaults(func=cmd_install)
 
-    sub.add_parser("uninstall", help="comprueba el entorno sin borrar configuración").set_defaults(func=cmd_doctor)
+    sub.add_parser("uninstall", help="quita los hooks de Claude Code y restaura su statusline").set_defaults(func=cmd_uninstall)
+
+    p = sub.add_parser("ajustes", aliases=["settings"],
+                       help="qué agentes salen y de cuáles se ven los límites de 5 h y semanales")
+    p.add_argument("seccion", nargs="?", choices=["agentes", "limites"])
+    p.add_argument("valores", nargs="*", metavar="agente=sí|no")
+    p.set_defaults(func=cmd_ajustes)
     sub.add_parser("doctor", help="comprueba la instalación").set_defaults(func=cmd_doctor)
 
     args = parser.parse_args(argv)

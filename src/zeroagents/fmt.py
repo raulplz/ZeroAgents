@@ -18,7 +18,7 @@ MODES = {
     "bypassPermissions": "sin permisos",
 }
 EFFORTS = {"low": "bajo", "medium": "medio", "high": "alto", "xhigh": "muy alto", "max": "máximo"}
-PLATFORMS = {"codex": "Codex", "claude-code": "Claude"}
+PLATFORMS = {"claude-code": "Claude", "codex": "Codex", "opencode": "OpenCode"}
 ICONS = {
     Status.PERMISSION: "●",
     Status.QUESTION: "●",
@@ -38,7 +38,9 @@ def effort(value: str | None) -> str:
 
 
 def model(value: str | None) -> str:
-    return value if value and value.startswith("gpt-") else pretty_model(value) or "—"
+    if value and value.startswith("claude-"):
+        return pretty_model(value) or value
+    return value or "—"
 
 
 def tokens(n: int | None) -> str:

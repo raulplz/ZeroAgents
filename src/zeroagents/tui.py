@@ -14,6 +14,7 @@ from zeroagents.focus import focus_pid
 from zeroagents.model import Agent, Snapshot, Status
 from zeroagents.monitor import Monitor
 from zeroagents.work_tui import WorkScreen, css as work_css
+from zeroagents.ajustes_tui import AjustesScreen, css as ajustes_css
 
 C = {
     "accent": "#4da3ff", "cyan": "#75c4e8", "ice": "#9cdcf5", "lavender": "#9faee8",
@@ -72,13 +73,14 @@ class ZeroAgents(App):
     }}
     #empty {{ padding: 2 4; color: {C['dim']}; display: none; }}
     #empty.on {{ display: block; }}
-    """ + work_css(C)
+    """ + work_css(C) + ajustes_css(C)
     BINDINGS = [
         Binding("q", "quit", "Salir"),
         Binding("f", "focus_agent", "Ir a su ventana (f/Enter)"),
         Binding("w", "work", "Modo Work"),
         Binding("a", "toggle_ended", "Mostrar cerradas"),
         Binding("r", "refresh", "Refrescar"),
+        Binding("s", "ajustes", "Ajustes"),
         Binding("j", "cursor_down", show=False),
         Binding("k", "cursor_up", show=False),
     ]
@@ -98,7 +100,7 @@ class ZeroAgents(App):
             yield Static(id="summary")
             yield Static(id="limits")
         yield Static(id="alert")
-        yield Static("No hay agentes abiertos. Abre Codex y aparecerán aquí.", id="empty")
+        yield Static("No hay agentes abiertos. Abre Claude Code, Codex u OpenCode y aparecerán aquí.", id="empty")
         yield DataTable(id="agents", cursor_type="row", zebra_stripes=False)
         yield Static(id="detail")
         yield Footer()
@@ -180,7 +182,10 @@ class ZeroAgents(App):
         self.query_one("#summary", Static).update(summary)
 
         limits = Text()
-        for lim in self.snapshot.limits.values():
+        for platform, lim in self.snapshot.limits.items():
+            if limits:
+                limits.append("     ")
+            limits.append(f"{fmt.PLATFORMS.get(platform, platform)}  ", style=C["fg"])
             limits.append_text(_limit_text("5h", lim.five_hour_pct, lim.five_hour_resets))
             limits.append("   ")
             limits.append_text(_limit_text("7d", lim.seven_day_pct, lim.seven_day_resets))
@@ -261,6 +266,9 @@ class ZeroAgents(App):
 
     def action_work(self) -> None:
         self.push_screen(WorkScreen(C, self.monitor))
+
+    def action_ajustes(self) -> None:
+        self.push_screen(AjustesScreen(C), lambda _cambio: self.action_refresh())
 
     def action_toggle_ended(self) -> None:
         self.show_ended = not self.show_ended
