@@ -172,6 +172,8 @@ Todo va a `~/.local`, sin `sudo`. La GUI se compila con `mise exec -- cargo taur
 
 En la GUI, **Modo Work → «Añadir proyecto»** tiene los mismos campos que el formulario de la terminal (prompt, carpeta, modelos, arquitecto y permisos; llama a `zeroagents work new`) y una segunda pestaña para registrar una carpeta que ya tiene plan.
 
+La GUI sigue el tema de ZerØLayer (`~/.config/zerolayer/theme.json`). Con un tema de la familia ZERØ Dot (`zero-dot`, `zero-dot-green`, `-amber`, `-ice`, `-red`, `-paper`) cambia al estilo Dot (`gui/ui/dot.css`): trama de puntos, Departure Mono a tamaños nítidos, cajas de 1 px y medidores de puntos. Con otro tema se queda en Frost. La fuente incluida es un recorte de Departure Mono con licencia SIL OFL 1.1 (`gui/ui/fuentes/OFL.txt`).
+
 ## Cómo funciona
 
 ```
