@@ -98,7 +98,7 @@ class ZeroAgents(App):
             yield Static(id="summary")
             yield Static(id="limits")
         yield Static(id="alert")
-        yield Static("No hay agentes abiertos. Abre Claude Code y aparecerán aquí.", id="empty")
+        yield Static("No hay agentes abiertos. Abre Codex y aparecerán aquí.", id="empty")
         yield DataTable(id="agents", cursor_type="row", zebra_stripes=False)
         yield Static(id="detail")
         yield Footer()

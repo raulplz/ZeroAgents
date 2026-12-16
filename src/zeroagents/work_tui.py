@@ -17,17 +17,17 @@ from zeroagents import messages as M
 from zeroagents.focus import focus_pid
 from zeroagents.model import Status
 from zeroagents.work import live
-from zeroagents.work.plan import ALL_MODELS, DEFAULT_MODELS, LEAD_ROLE, slugify
+from zeroagents.work.plan import valid_model, ALL_MODELS, DEFAULT_MODELS, LEAD_ROLE, slugify
 
 STATE_STYLE = {
     "trabajando": "cyan", "con tarea lista": "yellow", "esperando dependencias": "dim",
     "terminado": "green", "libre": "dim", "no creado": "dim", "sin arrancar": "dim",
 }
 TASK_ICON = {live.DONE: ("✓", "green"), live.RUNNING: ("◐", "cyan")}
-ARCHITECTS = [("Rápido · Sonnet, esfuerzo medio (~30 s)", "sonnet:medium"),
-              ("Calidad · Opus, esfuerzo alto (1-3 min, más caro)", "opus:high")]
-PERMISSIONS = [("Aceptar ediciones de archivos (Bash sigue preguntando)", "acceptEdits"),
-               ("Preguntar todo", "default")]
+ARCHITECTS = [("Codex · esfuerzo medio", "default:medium"),
+              ("Codex · esfuerzo alto", "default:high")]
+PERMISSIONS = [("Escritura en el proyecto", "acceptEdits"),
+               ("Solo lectura con aprobación", "default")]
 
 
 class NewProject(ModalScreen[dict | None]):
@@ -49,7 +49,7 @@ class NewProject(ModalScreen[dict | None]):
             yield Label(f"Modelos que puede usar el equipo ({', '.join(ALL_MODELS)})")
             yield Input(value=",".join(DEFAULT_MODELS), id="models")
             yield Label("Arquitecto de equipos")
-            yield Select(ARCHITECTS, value="sonnet:medium", allow_blank=False, id="architect")
+            yield Select(ARCHITECTS, value="default:medium", allow_blank=False, id="architect")
             yield Label("Permisos del equipo al arrancar")
             yield Select(PERMISSIONS, value="acceptEdits", allow_blank=False, id="perms")
             with Horizontal(id="buttons"):
@@ -68,7 +68,7 @@ class NewProject(ModalScreen[dict | None]):
             self.notify("Escribe primero el prompt del proyecto.", severity="warning")
             return
         models = tuple(m.strip() for m in self.query_one("#models", Input).value.split(",") if m.strip())
-        bad = [m for m in models if m not in ALL_MODELS]
+        bad = [m for m in models if not valid_model(m)]
         if bad or not models:
             self.notify(f"Modelos no válidos: {', '.join(bad) or 'ninguno'}", severity="warning")
             return

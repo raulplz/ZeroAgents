@@ -198,7 +198,7 @@ def sources(project: Path | None, session: str | None) -> list[Path]:
     """Archivos de los que leer: el registro del proyecto o el estado propio."""
     if project is not None:
         return [project / PROJECT_LOG]
-    directory = platform_dir(PLATFORM)
+    directory = platform_dir("codex")
     if session:
         return sorted(directory.glob(f"{session}*.messages.jsonl"))
     return sorted(directory.glob("*.messages.jsonl"))

@@ -179,8 +179,8 @@ fn AddProject(open: RwSignal<bool>, reload: Callback<()>) -> impl IntoView {
     let prompt = RwSignal::new(String::new());
     let dir = RwSignal::new(String::new());
     let name = RwSignal::new(String::new());
-    let models = RwSignal::new("haiku,sonnet,opus".to_string());
-    let architect = RwSignal::new("sonnet:medium".to_string());
+    let models = RwSignal::new("default".to_string());
+    let architect = RwSignal::new("default:medium".to_string());
     let perms = RwSignal::new("acceptEdits".to_string());
     let busy = RwSignal::new(false);
 
@@ -203,7 +203,7 @@ fn AddProject(open: RwSignal<bool>, reload: Callback<()>) -> impl IntoView {
                     values: NewProject,
                 }
                 let arch = architect.get_untracked();
-                let (model, effort) = arch.split_once(':').unwrap_or(("sonnet", "medium"));
+                let (model, effort) = arch.split_once(':').unwrap_or(("default", "medium"));
                 let values = NewProject {
                     prompt: prompt.get_untracked(),
                     dir: dir.get_untracked(),
@@ -249,17 +249,17 @@ fn AddProject(open: RwSignal<bool>, reload: Callback<()>) -> impl IntoView {
                             <textarea rows="5" prop:value=move || prompt.get() on:input=move |e| prompt.set(event_target_value(&e))></textarea></label>
                         <label>"Carpeta"
                             <input prop:value=move || dir.get() on:input=move |e| dir.set(event_target_value(&e)) placeholder="~/proyectos/mi-proyecto" /></label>
-                        <label>"Modelos que puede usar el equipo (haiku, sonnet, opus, fable)"
+                        <label>"Modelos que puede usar el equipo (default o identificadores gpt-… separados por comas)"
                             <input prop:value=move || models.get() on:input=move |e| models.set(event_target_value(&e)) /></label>
                         <label>"Arquitecto de equipos"
                             <select prop:value=move || architect.get() on:change=move |e| architect.set(event_target_value(&e))>
-                                <option value="sonnet:medium">"Rápido · Sonnet, esfuerzo medio (~30 s)"</option>
-                                <option value="opus:high">"Calidad · Opus, esfuerzo alto (1-3 min, más caro)"</option>
+                                <option value="default:medium">"Codex · esfuerzo medio"</option>
+                                <option value="default:high">"Codex · esfuerzo alto"</option>
                             </select></label>
                         <label>"Permisos del equipo al arrancar"
                             <select prop:value=move || perms.get() on:change=move |e| perms.set(event_target_value(&e))>
-                                <option value="acceptEdits">"Aceptar ediciones de archivos (Bash sigue preguntando)"</option>
-                                <option value="default">"Preguntar todo"</option>
+                                <option value="acceptEdits">"Escritura en el proyecto"</option>
+                                <option value="default">"Solo lectura con aprobación"</option>
                             </select></label>
                     }.into_any()
                 }}

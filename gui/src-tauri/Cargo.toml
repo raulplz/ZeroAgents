@@ -1,6 +1,6 @@
 [package]
 name = "zeroagents-gui"
-description = "ZeroAgents: app de escritorio (Tauri 2) para vigilar agentes de Claude Code."
+description = "ZeroAgents: app de escritorio (Tauri 2) para vigilar agentes de Codex."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

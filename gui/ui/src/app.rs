@@ -233,7 +233,7 @@ fn Pie() -> impl IntoView {
                 <b>{move || ctx.theme.with(|t| t.nombre.to_uppercase())}</b>
             </div>
             <div>"AVISOS · " <b>{notifier}</b></div>
-            <div>"FUENTE · " <b>"CLAUDE CODE"</b></div>
+            <div>"FUENTE · " <b>"CODEX"</b></div>
             <button class="boton fantasma mini" on:click=open_tui title="Abre el panel de terminal (zeroagents)">
                 "PANEL TERMINAL"
             </button>

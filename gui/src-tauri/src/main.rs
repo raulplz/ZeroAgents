@@ -20,7 +20,7 @@ use zeroagents_core::monitor::Monitor;
 use zeroagents_core::notify::{self, Notifier};
 use zeroagents_core::theme::Theme;
 use zeroagents_core::work::{self, NewProject, ProjectView};
-use zeroagents_core::{claude_code, focus, paths, store};
+use zeroagents_core::{focus, paths, store};
 
 struct App {
     monitor: Mutex<Monitor>,
@@ -31,7 +31,7 @@ impl App {
     fn board(&self) -> Board {
         let show_ended = self.show_ended.load(Ordering::Relaxed);
         let snapshot = self.monitor.lock().map(|mut m| m.snapshot(show_ended)).unwrap_or_default();
-        let notifier = if notify::hooks_notify(&paths::claude_dir()) { "hooks" } else { "app" };
+        let notifier = "app";
         Board {
             snapshot,
             now: store::now(),
@@ -69,9 +69,11 @@ fn theme() -> Theme {
 /// Mensajes entre agentes de las últimas `hours` horas (0 = todos).
 #[tauri::command]
 async fn agent_messages(hours: f64) -> Result<Vec<Message>, String> {
-    let dir = paths::platform_dir(claude_code::PLATFORM);
+    let dir = paths::platform_dir("codex");
     let since = (hours > 0.0).then(|| store::now() - hours * 3600.0);
-    let mut list = messages::load(&messages::sources(&dir), since);
+    let mut sources = messages::sources(&dir);
+    sources.extend(work::projects(&paths::state_dir()).iter().map(|d| d.join(messages::PROJECT_LOG)));
+    let mut list = messages::load(&sources, since);
     // La interfaz solo enseña los últimos; los textos van íntegros.
     let skip = list.len().saturating_sub(200);
     Ok(list.split_off(skip))

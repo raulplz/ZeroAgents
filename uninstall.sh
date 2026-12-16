@@ -37,13 +37,12 @@ case "$WHAT" in
     rm -f "$APPS/zeroagents.desktop"
     say "· Lanzador de la TUI quitado ($APPS/zeroagents.desktop)"
     if [ -x "$BIN/zeroagents-gui" ]; then
-      say "· La GUI sigue instalada: se conserva el comando zeroagents (recoge los hooks de Claude Code)."
+      say "· La GUI sigue instalada: se conserva el comando zeroagents (lee sesiones de Codex)."
     elif [ "$KEEP_CLI" = 1 ]; then
       say "· Comando zeroagents conservado (--keep-cli)."
     elif command -v zeroagents >/dev/null 2>&1; then
-      zeroagents uninstall || true
       command -v uv >/dev/null 2>&1 && uv tool uninstall zeroagents || true
-      say "· Comando zeroagents y hooks desinstalados."
+      say "· Comando desinstalado. Revisa los hooks opcionales en Codex."
     fi
     say "TUI desinstalada. La GUI y los datos siguen intactos."
     ;;

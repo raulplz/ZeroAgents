@@ -9,7 +9,7 @@ from zeroagents.work import plan as P
 
 
 def make_plan(**over):
-    agent = lambda name, phase, model="sonnet", effort="medium", outputs=(): {  # noqa: E731
+    agent = lambda name, phase, model="default", effort="medium", outputs=(): {  # noqa: E731
         "name": name, "title": name.replace("-", " ").title(), "phase": phase, "model": model,
         "effort": effort, "why": "porque sí", "description": f"Agente {name}",
         "tools": ["Read", "Write"], "inputs": ["docs/requisitos.md"], "outputs": list(outputs),
@@ -19,10 +19,10 @@ def make_plan(**over):
         "project": {"name": "Poco Plan", "slug": "poco-plan", "summary": "App de planes.", "goal": "MVP",
                     "users": ["organizador"], "stack": ["Python"], "in_scope": ["planes"],
                     "out_of_scope": ["pagos"], "assumptions": ["local"], "open_questions": ["¿Login?"]},
-        "lead": {"model": "opus", "effort": "high", "why": "coordina"},
-        "agents": [agent("analista", "requisitos", "opus", "high", ["docs/requisitos.md"]),
+        "lead": {"model": "default", "effort": "high", "why": "coordina"},
+        "agents": [agent("analista", "requisitos", "default", "high", ["docs/requisitos.md"]),
                    agent("dev-backend", "implementacion", outputs=["src/"]),
-                   agent("qa", "qa", "haiku", "low", ["qa/informe.md"])],
+                   agent("qa", "qa", "default", "low", ["qa/informe.md"])],
         "tasks": [
             {"id": "T01", "subject": "Requisitos", "description": "", "owner": "analista",
              "phase": "requisitos", "blocked_by": [], "done_when": "RF con criterios"},
@@ -67,15 +67,17 @@ def test_validate_ok_and_errors():
 def test_validate_rejects_disallowed_model():
     plan = make_plan()
     plan["agents"][0]["model"] = "fable"
-    assert any("no permitido" in e for e in P.validate(plan, ("haiku", "sonnet", "opus")))
+    assert any("no permitido" in e for e in P.validate(plan, ("haiku", "sonnet", "default")))
 
 
 def test_scaffold_writes_agents_with_model_and_effort(dirs):
     _, project = dirs
     report = scaffold.write(project, make_plan(), {"prompt": "x"})
-    agent_md = (project / ".claude/agents/analista.md").read_text()
-    front = agent_md.split("---")[1]
-    assert "model: opus" in front and "effort: high" in front and "name: analista" in front
+    agent_md = (project / ".codex/agents/analista.toml").read_text()
+    import tomllib
+    front = tomllib.loads(agent_md)
+    assert front["model_reasoning_effort"] == "high" and front["name"] == "analista"
+    assert "model" not in front
     assert "Eres analista." in agent_md and "docs/EQUIPO.md" in agent_md
     rows = [line for line in (project / "docs/PLAN.md").read_text().splitlines() if line.startswith("| T0")]
     assert len(rows) == 3
@@ -98,17 +100,17 @@ def test_scaffold_never_overwrites(dirs):
 
 
 def test_architect_command_is_read_only_and_structured():
-    cmd = architect.build_command("haz una app", ("haiku", "sonnet"), "opus", "high")
-    assert cmd[:2] == ["claude", "-p"] and "--json-schema" in cmd
-    assert "Write" in cmd[cmd.index("--disallowedTools"):] and cmd[-1] == "haz una app"
-    assert json.loads(cmd[cmd.index("--json-schema") + 1])["type"] == "object"
+    cmd = architect.build_command(Path("schema"), Path("plan"), "default", "high")
+    assert cmd[:2] == ["codex", "exec"] and "--output-schema" in cmd
+    assert "read-only" in cmd and cmd[-1] == "-"
+    assert "--model" not in cmd
 
 
 def test_lead_command_uses_plan_model(dirs):
     _, project = dirs
     scaffold.write(project, make_plan(), {})
     cmd = launch.lead_command(P.load(project))
-    assert cmd[:5] == ["claude", "--model", "opus", "--effort", "high"]
+    assert cmd[0] == "codex" and "read-only" in cmd and 'model_reasoning_effort="high"' in cmd
 
 
 def test_live_without_team_uses_plan(dirs):
@@ -156,6 +158,23 @@ def test_launch_uses_permission_mode_chosen_at_creation(dirs, monkeypatch):
     calls = []
     monkeypatch.setattr(launch.subprocess, "Popen", lambda cmd, **kw: calls.append(cmd))
     used = launch.launch(project)
-    assert "--permission-mode acceptEdits" in used and calls
+    assert "--sandbox workspace-write" in used and calls
     scaffold.write(project, make_plan(), {"launch": {"permission_mode": "default"}})
-    assert "--permission-mode" not in launch.launch(project)
+    assert "--sandbox read-only" in launch.launch(project)
+
+def test_codex_work(dirs, monkeypatch):
+    import subprocess
+    _, project = dirs
+    def fake(cmd, **kwargs):
+        assert cmd[0:2] == ["codex", "exec"] and "proyecto sintético" in kwargs["input"]
+        assert json.loads(Path(cmd[cmd.index("--output-schema")+1]).read_text()) == P.schema()
+        Path(cmd[cmd.index("--output-last-message")+1]).write_text(json.dumps(make_plan()))
+        return subprocess.CompletedProcess(cmd, 0)
+    monkeypatch.setattr(architect.shutil, "which", lambda _: "codex")
+    monkeypatch.setattr(architect.subprocess, "run", fake)
+    result = architect.run("proyecto sintético", project)
+    scaffold.write(project, result.plan, {})
+    assert not (project / ".claude").exists()
+    (project / ".zeroagents/status.json").write_text('{"T01":"completed","T02":"in_progress"}')
+    view = live.build(project, [])
+    assert view.progress == (1, 3) and view.members[1].state == "trabajando"

@@ -18,22 +18,8 @@ class ScaffoldReport:
     skipped: list[Path] = field(default_factory=list)
 
 
-def _yaml_str(text: str) -> str:
-    return json.dumps(" ".join(text.split()), ensure_ascii=False)   # JSON es YAML válido
-
-
-def agent_file(agent: dict, color: str) -> str:
-    tools = ", ".join(agent.get("tools") or []) or "Read, Glob, Grep"
+def agent_file(agent: dict) -> str:
     lines = [
-        "---",
-        f"name: {agent['name']}",
-        f"description: {_yaml_str(agent['description'])}",
-        f"model: {agent['model']}",
-        f"effort: {agent['effort']}",
-        f"tools: {tools}",
-        f"color: {color}",
-        "---",
-        "",
         agent["system_prompt"].strip(),
         "",
         "## Tu contrato en este equipo",
@@ -49,7 +35,16 @@ def agent_file(agent: dict, color: str) -> str:
         "- Al acabar una tarea, márcala como completada y avisa al líder con un resumen de 2-3 líneas.",
         "",
     ]
-    return "\n".join(lines)
+    values = {
+        "name": agent["name"], "description": agent["description"],
+        "developer_instructions": "\n".join(lines),
+        "model_reasoning_effort": agent["effort"],
+    }
+    if agent["model"].startswith("gpt-"):
+        values["model"] = agent["model"]
+    if not set(agent["tools"]).intersection({"Write", "Edit"}):
+        values["sandbox_mode"] = "read-only"
+    return "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in values.items())
 
 
 def plan_md(data: dict) -> str:
@@ -96,7 +91,7 @@ def team_rules_md(data: dict) -> str:
     out = [
         "# Reglas del equipo",
         "",
-        "Este proyecto lo construye un equipo de agentes de Claude Code coordinado por un líder.",
+        "Este proyecto lo construye un equipo de agentes de Codex coordinado por un líder.",
         "Todos los agentes leen este archivo.",
         "",
         "## Ciclo de vida",
@@ -151,7 +146,7 @@ Tu rol: {P.LEAD_ROLE_DESC}. No programas: delegas en el equipo. Yo soy el client
 apruebo los puntos de control y resuelvo las dudas de producto.
 
 Lee primero `docs/PLAN.md` (planteamiento, equipo, tareas y puntos de control) y `docs/EQUIPO.md`
-(reglas comunes). Las definiciones de cada agente están en `.claude/agents/`.
+(reglas comunes). Las definiciones de cada agente están en `.codex/agents/`.
 
 ## Qué tienes que hacer
 
@@ -170,7 +165,12 @@ Lee primero `docs/PLAN.md` (planteamiento, equipo, tareas y puntos de control) y
 5. Si un compañero tiene una duda de producto que el plan no resuelve, pregúntamela a mí.
 
 Empieza presentándote como Product Owner, resúmeme el plan y los roles en pocas líneas, dime las
-dudas abiertas, crea el equipo y arranca la primera fase.
+dudas abiertas y espera mi autorización antes de delegar. Si no están disponibles los roles,
+indícalo. No simules delegaciones. Mantén .zeroagents/status.json como objeto JSON completo
+con el id de cada tarea como clave y pending, in_progress o completed como valor.
+Por cada encargo y entrega reales añade una línea JSON a .zeroagents/mensajes.jsonl
+con t (epoch en segundos), kind (encargo o entrega), de, para y texto (resumen sin secretos).
+No publiques, borres ni deshagas trabajo sin autorización.
 """
 
 
@@ -186,8 +186,9 @@ def write(directory: Path, data: dict, meta: dict) -> ScaffoldReport:
         path.write_text(content, encoding="utf-8")
         report.written.append(path)
 
-    for i, agent in enumerate(data["agents"]):
-        put(Path(".claude") / "agents" / f"{agent['name']}.md", agent_file(agent, P.COLORS[i % len(P.COLORS)]))
+    for agent in data["agents"]:
+        put(Path(".codex") / "agents" / f"{agent['name']}.toml", agent_file(agent))
+    put("AGENTS.md", "Lee docs/EQUIPO.md y docs/PLAN.md. Antes de delegar pide permiso expreso.\n")
     put("docs/PLAN.md", plan_md(data))
     put("docs/EQUIPO.md", team_rules_md(data))
     put("docs/decisiones.md", "# Registro de decisiones\n\nFormato: fecha · decisión · por qué · "

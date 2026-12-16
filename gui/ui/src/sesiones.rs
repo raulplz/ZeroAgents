@@ -55,7 +55,7 @@ pub fn Sesiones() -> impl IntoView {
     let ctx = Ctx::get();
     move || {
         ctx.board.with(|board| match board {
-            None => view! { <div class="vacio"><b>"CONECTANDO"</b>"Leyendo el estado de Claude Code…"</div> }.into_any(),
+            None => view! { <div class="vacio"><b>"CONECTANDO"</b>"Leyendo el estado de Codex…"</div> }.into_any(),
             Some(b) => panel(b, ctx).into_any(),
         })
     }
@@ -73,7 +73,7 @@ fn panel(b: &Board, ctx: Ctx) -> impl IntoView + use<> {
     view! {
         <header class="cabecera">
             <div>
-                <div class="pre">"SYS://MONITOR · CLAUDE CODE"</div>
+                <div class="pre">"SYS://MONITOR · CODEX"</div>
                 <h1>"Sesiones"</h1>
             </div>
             <div class="lado"><span><span class="pulso"></span>"EN VIVO · 1 S"</span><span>{clock(Some(now), now)}</span></div>
@@ -159,7 +159,7 @@ fn alert(needs: &[&Agent], ctx: Ctx) -> impl IntoView + use<> {
 fn list(b: &Board, ctx: Ctx) -> impl IntoView + use<> {
     if b.snapshot.agents.is_empty() {
         return view! {
-            <div class="panel vacio"><b>"SIN AGENTES"</b>"No hay sesiones abiertas. Abre Claude Code y aparecerán aquí."</div>
+            <div class="panel vacio"><b>"SIN AGENTES"</b>"No hay sesiones abiertas. Abre Codex y aparecerán aquí."</div>
         }
         .into_any();
     }

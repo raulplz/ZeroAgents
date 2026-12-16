@@ -1,27 +1,20 @@
 //! Junta los agentes de todas las plataformas en una sola vista (port de `monitor.py`).
 
-use crate::claude_code::{ClaudeCode, PLATFORM};
 use crate::model::Snapshot;
 
 #[derive(Default)]
-pub struct Monitor {
-    pub claude: ClaudeCode,
-}
+pub struct Monitor;
 
 impl Monitor {
-    pub fn new() -> Self {
-        Self { claude: ClaudeCode::new() }
-    }
+    pub fn new() -> Self { Self }
 
     pub fn snapshot(&mut self, include_ended: bool) -> Snapshot {
-        let mut snap = Snapshot::default();
-        let (agents, limits) = self.claude.collect(include_ended);
-        snap.agents = agents;
-        if let Some(limits) = limits {
-            snap.limits.insert(PLATFORM.into(), limits);
-        }
-        sort_agents(&mut snap.agents);
-        snap
+        let local = crate::paths::home().join(".local/bin/zeroagents");
+        let mut cmd = std::process::Command::new(if local.is_file() { local } else { "zeroagents".into() });
+        cmd.args(["list", "--snapshot"]);
+        if include_ended { cmd.arg("--all"); }
+        cmd.output().ok().filter(|o| o.status.success())
+            .and_then(|o| serde_json::from_slice(&o.stdout).ok()).unwrap_or_default()
     }
 }
 
@@ -53,4 +46,22 @@ mod tests {
         let ids: Vec<&str> = list.iter().map(|a| a.id.as_str()).collect();
         assert_eq!(ids, ["permiso", "nuevo", "viejo", "turno"]);
     }
+}
+
+#[test]
+fn codex_cli_compatible() {
+    let dir = std::env::temp_dir().join(format!("za-codex-{}", std::process::id()));
+    let sessions = dir.join("sessions/2026/12/14");
+    std::fs::create_dir_all(&sessions).unwrap();
+    std::fs::write(sessions.join("rollout-test.jsonl"), concat!(
+        r#"{"type":"session_meta","payload":{"id":"prueba","cwd":"/tmp/demo"}}"#, "\n",
+        r#"{"type":"event_msg","payload":{"type":"task_complete"}}"#, "\n"
+    )).unwrap();
+    let result = std::process::Command::new("python3")
+        .env("CODEX_HOME", &dir).env("PYTHONPATH", "../../src")
+        .args(["-m", "zeroagents", "list", "--snapshot"]).output().unwrap();
+    let snap: Snapshot = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(snap.agents[0].status, crate::model::Status::YourTurn);
+    assert_eq!(snap.agents[0].id, "prueba");
+    std::fs::remove_dir_all(dir).unwrap();
 }

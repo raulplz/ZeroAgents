@@ -1,7 +1,7 @@
 [project]
 name = "zeroagents"
 version = "0.3.0"
-description = "Panel Frost para vigilar agentes de IA (Claude Code de momento): uso, modelo, esfuerzo, modo y si te necesitan."
+description = "Panel Frost para vigilar agentes de IA (Codex de momento): uso, modelo, esfuerzo, modo y si te necesitan."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["textual>=1.0"]

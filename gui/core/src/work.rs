@@ -192,7 +192,12 @@ pub fn register_existing(state: &Path, dir: &Path, name: Option<&str>) -> Result
     Ok(name)
 }
 
-pub const MODELS: [&str; 4] = ["haiku", "sonnet", "opus", "fable"];
+fn valid_model(model: &str) -> bool {
+    model == "default" || model.strip_prefix("gpt-").is_some_and(|id| {
+        id.starts_with(|c: char| c.is_ascii_alphanumeric())
+            && id.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+    })
+}
 pub const PERMISSION_MODES: [&str; 4] = ["default", "acceptEdits", "plan", "auto"];
 
 /// Los mismos campos que el formulario «Nuevo proyecto» de la terminal.
@@ -213,12 +218,12 @@ impl NewProject {
             return Err("Escribe primero el prompt del proyecto.".into());
         }
         let models: Vec<&str> = self.models.split(',').map(str::trim).filter(|m| !m.is_empty()).collect();
-        let bad: Vec<&str> = models.iter().copied().filter(|m| !MODELS.contains(m)).collect();
+        let bad: Vec<&str> = models.iter().copied().filter(|m| !valid_model(m)).collect();
         if models.is_empty() || !bad.is_empty() {
             let bad = if bad.is_empty() { "ninguno".to_string() } else { bad.join(", ") };
-            return Err(format!("Modelos no válidos: {bad} (usa {}).", MODELS.join(", ")));
+            return Err(format!("Modelos no válidos: {bad} (usa {}).", "default o gpt-…"));
         }
-        if !["sonnet", "opus"].contains(&self.architect_model.as_str()) || !["medium", "high"].contains(&self.architect_effort.as_str()) {
+        if !valid_model(&self.architect_model) || !["medium", "high"].contains(&self.architect_effort.as_str()) {
             return Err("Arquitecto no válido.".into());
         }
         if !PERMISSION_MODES.contains(&self.permission_mode.as_str()) {
@@ -399,10 +404,15 @@ pub fn build(claude: &Path, dir: &Path, sessions: &[Agent]) -> Option<ProjectVie
         .filter(|a| a.alive && !a.cwd.is_empty() && same_dir(&a.cwd, dir))
         .max_by(|a, b| a.last_activity.unwrap_or(0.0).total_cmp(&b.last_activity.unwrap_or(0.0)))
         .cloned();
-    view.team_name = find_team(claude, dir, sessions);
+    let codex = dir.join(".zeroagents/status.json");
+    view.team_name = if codex.is_file() || view.lead.as_ref().is_some_and(|a| a.platform == "codex") {
+        Some("Codex".into())
+    } else if sessions.iter().any(|a| a.platform == "claude-code") {
+        find_team(claude, dir, sessions)
+    } else { None };
 
     let mut live_members = HashSet::new();
-    if let Some(team) = &view.team_name {
+    if let Some(team) = view.team_name.as_ref().filter(|t| *t != "Codex") {
         let cfg: Value = store::read_json(&claude.join("teams").join(team).join("config.json")).unwrap_or(Value::Null);
         for m in cfg.get("members").and_then(Value::as_array).into_iter().flatten() {
             if let Some(name) = first(m, &["name", "agentName"]).and_then(as_text) {
@@ -426,6 +436,15 @@ pub fn build(claude: &Path, dir: &Path, sessions: &[Agent]) -> Option<ProjectVie
             .collect();
     }
 
+    if let Some(status) = store::read_json::<std::collections::HashMap<String,String>>(&codex) {
+        for t in &mut view.tasks {
+            if let Some(s) = status.get(&t.id).filter(|s| ["in_progress", "completed", "pending"].contains(&s.as_str())) {
+                t.status = match s.as_str() { "completed" => DONE, "in_progress" => RUNNING, _ => PENDING }.into();
+                if let Some(owner) = &t.owner { live_members.insert(owner.clone()); }
+                view.live_tasks = true;
+            }
+        }
+    }
     let done: HashSet<String> = view.tasks.iter().filter(|t| t.status == DONE).map(|t| t.id.clone()).collect();
     for t in &mut view.tasks {
         t.blocked = t.status == PENDING && t.blocked_by.iter().any(|d| !done.contains(d));
@@ -524,6 +543,10 @@ mod tests {
         assert_eq!(view.phase, "1 · Requisitos");
         assert_eq!((view.done, view.total), (0, 2));
         assert!(view.members.iter().all(|m| m.state == "sin arrancar"));
+        fs::write(dir.join(".zeroagents/status.json"), json!({"T1":"completed","T2":"in_progress"}).to_string()).unwrap();
+        let updated = build(&root.join("claude"), &dir, &[]).unwrap();
+        assert_eq!(updated.done, 1);
+        assert_eq!(updated.members[1].state, "trabajando");
     }
 
     #[test]
@@ -541,7 +564,7 @@ mod tests {
         fs::write(tasks.join("1.json"), json!({"id": 1, "subject": "Requisitos", "status": "completed", "owner": "analista"}).to_string()).unwrap();
         fs::write(tasks.join("2.json"), json!({"tasks": [{"taskId": "2", "title": "Implementar\nmás", "state": "in_progress", "assignee": "dev", "blockedBy": [1]}]}).to_string()).unwrap();
 
-        let lead = Agent { id: "abcdef12-0000".into(), cwd: dir.to_string_lossy().into(), alive: true, ..Agent::default() };
+        let lead = Agent { platform: "claude-code".into(), id: "abcdef12-0000".into(), cwd: dir.to_string_lossy().into(), alive: true, ..Agent::default() };
         let view = build(&claude, &dir, &[lead]).unwrap();
         assert_eq!(view.team_name.as_deref(), Some("session-abcdef12"));
         assert!(view.live_tasks && view.lead.is_some());
@@ -584,13 +607,13 @@ mod alta_tests {
         let ok = NewProject {
             prompt: "app".into(),
             dir: "/x".into(),
-            models: "haiku, sonnet".into(),
-            architect_model: "sonnet".into(),
+            models: "default".into(),
+            architect_model: "default".into(),
             architect_effort: "medium".into(),
             permission_mode: "acceptEdits".into(),
         };
         let args = ok.cli_args(Path::new("/x")).unwrap();
-        assert!(args.windows(2).any(|w| w == ["--models", "haiku,sonnet"]));
+        assert!(args.windows(2).any(|w| w == ["--models", "default"]));
         for bad in [
             NewProject { prompt: " ".into(), ..ok.clone() },
             NewProject { models: "gpt".into(), ..ok.clone() },

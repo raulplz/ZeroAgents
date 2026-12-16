@@ -16,9 +16,15 @@ PHASE_LABELS = {
     "qa": "4 · Pruebas QA",
     "transversal": "Transversal",
 }
-EFFORTS = ("low", "medium", "high", "xhigh", "max")
-DEFAULT_MODELS = ("haiku", "sonnet", "opus")
-ALL_MODELS = ("haiku", "sonnet", "opus", "fable")
+EFFORTS = ("low", "medium", "high")
+DEFAULT_MODELS = ("default",)
+ALL_MODELS = ("default", "gpt-…")
+
+
+def valid_model(name: str) -> bool:
+    return name == "default" or bool(re.fullmatch(r"gpt-[a-zA-Z0-9][a-zA-Z0-9._-]*", name))
+
+
 TOOLS = ("Read", "Write", "Edit", "Glob", "Grep", "Bash", "WebFetch", "WebSearch")
 COLORS = ("blue", "cyan", "green", "yellow", "purple", "orange", "pink", "red")
 RESERVED = {"team-lead", "lead", "lider", "líder"}
@@ -36,7 +42,7 @@ def _strs(desc: str) -> dict:
 
 
 def schema(models: tuple[str, ...] = DEFAULT_MODELS) -> dict:
-    """Esquema que `claude -p --json-schema` impone a la respuesta del arquitecto."""
+    """Esquema que `codex exec --output-schema` impone a la respuesta del arquitecto."""
     obj = lambda props: {  # noqa: E731
         "type": "object", "properties": props,
         "required": list(props), "additionalProperties": False,
@@ -89,9 +95,12 @@ def schema(models: tuple[str, ...] = DEFAULT_MODELS) -> dict:
     })
 
 
-def validate(plan: dict, models: tuple[str, ...] = ALL_MODELS) -> list[str]:
+def validate(plan: dict, models: tuple[str, ...] = DEFAULT_MODELS) -> list[str]:
     """Comprobaciones que el esquema JSON no puede hacer. Devuelve los errores."""
     errors: list[str] = []
+    lead = plan.get("lead") or {}
+    if lead.get("model") not in models or lead.get("effort") not in EFFORTS:
+        errors.append("modelo o esfuerzo no permitido para el líder")
     agents = plan.get("agents") or []
     names = [a.get("name", "") for a in agents]
     for name in names:

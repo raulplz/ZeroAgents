@@ -1,5 +1,5 @@
 # Workspace de la app de escritorio de ZeroAgents (Tauri 2 + Leptos).
-#  - core:      lógica compartida (modelo, formato y lectores de Claude Code)
+#  - core:      lógica compartida (modelo, formato y lectores de Codex)
 #  - src-tauri: backend nativo (binario `zeroagents-gui`)
 #  - ui:        frontend Leptos (CSR, se compila a wasm con trunk)
 [workspace]

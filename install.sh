@@ -24,7 +24,7 @@ usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 have_cli() { command -v zeroagents >/dev/null 2>&1; }
 
-# El comando `zeroagents` (Python) recoge los hooks y la statusline de Claude Code;
+# El comando `zeroagents` (Python) lee sesiones locales de Codex;
 # tanto la TUI como la GUI leen lo que escribe, así que la GUI también lo necesita.
 ensure_cli() {
   if have_cli; then
@@ -36,10 +36,8 @@ ensure_cli() {
   say "· Comando zeroagents instalado con uv tool"
 }
 
-hooks_hint() {
-  if have_cli && ! zeroagents doctor 2>/dev/null | grep -q "Hooks instalados: \([0-9]*\)/\1\$"; then
-    say "  Si aún no lo hiciste, conecta Claude Code con: zeroagents install"
-  fi
+codex_hint() {
+  command -v codex >/dev/null 2>&1 || say "  Para iniciar equipos instala Codex CLI."
 }
 
 # Copia un archivo de forma atómica (el binario puede estar en ejecución).
@@ -58,7 +56,7 @@ install_tui() {
     cp "$ROOT/extras/zeroagents.desktop" "$APPS/zeroagents.desktop"
     say "· Lanzador creado: $APPS/zeroagents.desktop"
   fi
-  hooks_hint
+  codex_hint
 }
 
 install_gui() {
@@ -83,12 +81,12 @@ install_gui() {
 Type=Application
 Name=ZeroAgents (GUI)
 GenericName=Equipos de agentes
-Comment=Ventana Frost para vigilar agentes de Claude Code y seguir equipos (modo Work)
+Comment=Ventana Frost para vigilar agentes de Codex y seguir equipos (modo Work)
 Exec=$BIN/zeroagents-gui
 Icon=zeroagents-gui
 Terminal=false
 Categories=Development;
-Keywords=agentes;claude;equipo;work;zero;
+Keywords=agentes;codex;equipo;work;zero;
 StartupNotify=true
 StartupWMClass=zeroagents-gui
 DESK
@@ -99,7 +97,7 @@ DESK
   command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS" 2>/dev/null || true
   say "· Binario: $BIN/zeroagents-gui"
   say "· Lanzador: $desktop"
-  hooks_hint
+  codex_hint
 }
 
 REBUILD=0; WHAT=""

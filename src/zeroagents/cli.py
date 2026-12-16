@@ -1,5 +1,4 @@
-"""Punto de entrada. Los subcomandos `hook` y `statusline` los llama Claude Code
-a menudo, así que solo importan lo imprescindible (nada de Textual)."""
+"""CLI de ZeroAgents para Codex. Conserva las entradas de hooks heredadas."""
 
 from __future__ import annotations
 
@@ -19,6 +18,14 @@ def _read_stdin() -> tuple[str, dict]:
 
 def cmd_hook(args) -> int:
     _, data = _read_stdin()
+    if args.platform == "codex":
+        from zeroagents.adapters.codex import ingest_hook
+        if isinstance(data, dict):
+            try:
+                ingest_hook(data)
+            except (OSError, ValueError, TypeError):
+                pass
+        return 0
     if args.platform == "claude-code":
         from zeroagents.adapters.claude_code import ingest_hook
 
@@ -58,6 +65,10 @@ def cmd_list(args) -> int:
     from zeroagents.monitor import Monitor
 
     snap = Monitor().snapshot(include_ended=args.all)
+    if args.snapshot:
+        from dataclasses import asdict
+        print(json.dumps(asdict(snap), default=lambda e: e.name.lower()))
+        return 0
     if args.json:
         payload = {
             "agents": [
@@ -105,7 +116,7 @@ def cmd_messages(args) -> int:
     project = None
     if args.dir:
         project = Path(args.dir).expanduser().resolve()
-    elif not args.all_sessions and (Path.cwd() / M.PROJECT_LOG).exists():
+    elif not args.all_sessions and (Path.cwd() / ".zeroagents").is_dir():
         project = Path.cwd()
 
     def paths():
@@ -131,38 +142,13 @@ def cmd_messages(args) -> int:
     return 0
 
 
-def cmd_install(args) -> int:
-    from zeroagents.install import install
-
-    for note in install(notify=not args.no_notify, statusline=not args.no_statusline):
-        print("·", note)
-    print("Las sesiones de Claude Code ya abiertas cogen los hooks al recargar la configuración;"
-          " si no aparecen, reinícialas.")
-    return 0
-
-
-def cmd_uninstall(args) -> int:
-    from zeroagents.install import uninstall
-
-    for note in uninstall():
-        print("·", note)
-    return 0
-
-
 def cmd_doctor(args) -> int:
-    from zeroagents.adapters.claude_code import read_registry
-    from zeroagents.install import executable, status
-    from zeroagents.paths import platform_dir
-
-    st = status()
-    print(f"Ejecutable: {executable()}")
-    print(f"Hooks instalados: {len(st['hooks'])}/{len(st['hooks']) + len(st['missing_hooks'])}"
-          + (f" (faltan: {', '.join(st['missing_hooks'])})" if st["missing_hooks"] else ""))
-    print(f"Statusline envuelta: {'sí' if st['statusline'] else 'no'}")
-    directory = platform_dir("claude-code")
-    print(f"Estado en: {directory} ({len(list(directory.glob('*')))} archivos)")
-    print(f"Sesiones en el registro de Claude Code: {len(read_registry())}")
-    return 0
+    import shutil
+    from zeroagents.adapters.codex import sessions
+    cli = shutil.which("codex")
+    print("Codex CLI:", cli or "no disponible")
+    print("Registro local:", sessions(), "disponible" if sessions().is_dir() else "sin sesiones")
+    return 0 if cli else 1
 
 
 def cmd_tui(args) -> int:
@@ -225,7 +211,7 @@ def _print_plan(data: dict) -> None:
 
 def cmd_work_new(args) -> int:
     from zeroagents.work import architect
-    from zeroagents.work.plan import ALL_MODELS, DEFAULT_MODELS
+    from zeroagents.work.plan import valid_model, ALL_MODELS, DEFAULT_MODELS
 
     prompt = args.prompt
     if prompt == "-" or not prompt:
@@ -236,7 +222,7 @@ def cmd_work_new(args) -> int:
         print("Falta el prompt del proyecto.", file=sys.stderr)
         return 2
     models = tuple(m.strip() for m in args.models.split(",")) if args.models else DEFAULT_MODELS
-    if bad := [m for m in models if m not in ALL_MODELS]:
+    if bad := [m for m in models if not valid_model(m)]:
         print(f"Modelos no válidos: {', '.join(bad)} (usa {', '.join(ALL_MODELS)})", file=sys.stderr)
         return 2
     directory = _project_dir(args.dir, args.name or prompt.split("\n")[0][:40])
@@ -340,8 +326,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("-f", "--file", help="leer el prompt de un archivo")
     p.add_argument("-d", "--dir", help="carpeta del proyecto (por defecto, una nueva aquí con el nombre)")
     p.add_argument("-n", "--name", help="nombre para la carpeta si no das --dir")
-    p.add_argument("--models", help="modelos que puede usar el equipo, p. ej. haiku,sonnet,opus,fable")
-    p.add_argument("--architect-model", default="opus", help="modelo del arquitecto (opus)")
+    p.add_argument("--models", help="modelos que puede usar el equipo, p. ej. default (modelo de Codex)")
+    p.add_argument("--architect-model", default="default", help="modelo del arquitecto (default hereda Codex)")
     p.add_argument("--architect-effort", default="high", help="esfuerzo del arquitecto (high)")
     p.add_argument("--permission-mode", choices=["default", "acceptEdits", "plan", "auto"],
                    help="modo de permisos con el que arrancará el líder (se guarda en el proyecto)")
@@ -359,6 +345,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("list", help="lista los agentes en texto")
     p.add_argument("--json", action="store_true")
     p.add_argument("--all", action="store_true", help="incluye sesiones cerradas en las últimas 24 h")
+    p.add_argument("--snapshot", action="store_true", help=argparse.SUPPRESS)
     p.set_defaults(func=cmd_list)
 
     p = sub.add_parser("messages", aliases=["mensajes"],
@@ -373,8 +360,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--hours", type=float, default=24, help="sin proyecto, últimas N horas (0 = todo)")
     p.set_defaults(func=cmd_messages)
 
-    p = sub.add_parser("hook", help="(lo usa Claude Code) registra un evento de hook")
-    p.add_argument("platform", choices=["claude-code"])
+    p = sub.add_parser("hook", help="registra un evento de hook")
+    p.add_argument("platform", choices=["codex", "claude-code"])
     p.add_argument("--no-notify", action="store_true")
     p.set_defaults(func=cmd_hook)
 
@@ -382,12 +369,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--chain", help="statusline original a la que pasar los datos")
     p.set_defaults(func=cmd_statusline)
 
-    p = sub.add_parser("install", help="conecta ZeroAgents con Claude Code")
+    p = sub.add_parser("install", help="comprueba Codex, sin modificar la configuración")
     p.add_argument("--no-notify", action="store_true", help="sin notificaciones de escritorio")
     p.add_argument("--no-statusline", action="store_true", help="no tocar la statusline")
-    p.set_defaults(func=cmd_install)
+    p.set_defaults(func=cmd_doctor)
 
-    sub.add_parser("uninstall", help="quita hooks y restaura la statusline").set_defaults(func=cmd_uninstall)
+    sub.add_parser("uninstall", help="comprueba el entorno sin borrar configuración").set_defaults(func=cmd_doctor)
     sub.add_parser("doctor", help="comprueba la instalación").set_defaults(func=cmd_doctor)
 
     args = parser.parse_args(argv)

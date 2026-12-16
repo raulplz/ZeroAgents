@@ -1,6 +1,6 @@
 [package]
 name = "zeroagents-core"
-description = "Núcleo de ZeroAgents: modelo común y lectores de Claude Code (hooks, statusline, registro y transcripts)."
+description = "Núcleo de ZeroAgents: modelo común y monitor de sesiones de Codex."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

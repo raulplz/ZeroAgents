@@ -1,11 +1,6 @@
-"""Estado en vivo de los proyectos del modo Work.
+"""Combina el plan local, sesiones de Codex y .zeroagents/status.json.
 
-Junta tres fuentes:
-- el plan (`.zeroagents/team.json`): roles, modelos y esfuerzos previstos;
-- las sesiones de Claude Code que ve el monitor (el líder y si te necesita);
-- el estado interno de los equipos de Claude Code: `~/.claude/teams/<equipo>/config.json`
-  y `~/.claude/tasks/<equipo>/`. Ese formato no está documentado y puede cambiar, así que
-  se lee de forma tolerante y, si no hay nada, se muestran las tareas del plan.
+Los equipos antiguos se consultan solo si se recibe una sesión heredada.
 """
 
 from __future__ import annotations
@@ -215,10 +210,10 @@ def build(directory: Path, sessions: list[Agent]) -> ProjectView | None:
     plan = data["plan"]
     view = ProjectView(directory=directory, data=data)
 
-    # Solo sesiones abiertas: la del arquitecto (`claude -p`) también corrió aquí y ya terminó.
+    # Solo sesiones abiertas: la del arquitecto (`codex exec`) también corrió aquí y ya terminó.
     here = [a for a in sessions if a.alive and a.cwd and Path(a.cwd).resolve() == directory.resolve()]
     view.lead = max(here, key=lambda a: a.last_activity or 0, default=None)
-    view.team_name = find_team(directory, sessions)
+    view.team_name = find_team(directory, sessions) if any(a.platform == "claude-code" for a in here) else None
 
     live_members: dict[str, dict] = {}
     if view.team_name:
@@ -229,6 +224,16 @@ def build(directory: Path, sessions: list[Agent]) -> ProjectView | None:
     if not view.tasks:
         view.tasks = [TaskView(t["id"], t["subject"], t["owner"], PENDING, list(t.get("blocked_by") or []))
                       for t in P.task_order(plan["tasks"])]
+
+    status = read_json(directory / ".zeroagents/status.json")
+    if isinstance(status, dict) or (view.lead and view.lead.platform == "codex"):
+        view.team_name = "Codex"
+        for t in view.tasks:
+            value = status.get(t.id) if isinstance(status, dict) else None
+            if value in ("completed", "in_progress", "pending"):
+                t.status = _STATUS[value]
+                view.live_tasks = True
+                live_members[t.owner] = {}
 
     done = {t.id for t in view.tasks if t.status == DONE}
     for t in view.tasks:

@@ -4,8 +4,8 @@ con una clase que implemente `Adapter` y regístrala en `ADAPTERS`."""
 from __future__ import annotations
 
 from zeroagents.adapters.base import Adapter
-from zeroagents.adapters.claude_code import ClaudeCodeAdapter
+from zeroagents.adapters.codex import CodexAdapter
 
 ADAPTERS: dict[str, type[Adapter]] = {
-    ClaudeCodeAdapter.platform: ClaudeCodeAdapter,
+    CodexAdapter.platform: CodexAdapter,
 }
