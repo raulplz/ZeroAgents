@@ -28,7 +28,7 @@
   --velo: color-mix(in srgb, var(--fondo) 92%, transparent);
 }
 
-[data-estilo="dot"] body { font: var(--px-s)/1.5 var(--letra); -webkit-font-smoothing: none; text-rendering: optimizeSpeed; }
+[data-estilo="dot"] body { font: var(--px-s)/1.5 var(--letra); }
 [data-estilo="dot"] *, [data-estilo="dot"] *::before, [data-estilo="dot"] *::after {
   font-weight: 400 !important; font-synthesis: none; letter-spacing: 0 !important; text-shadow: none !important;
   box-shadow: none !important; clip-path: none !important; backdrop-filter: none !important; }
