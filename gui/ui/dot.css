@@ -1,0 +1,192 @@
+/* ZeroAgents · estilo ZERØ Dot (ZerØLayer 0.6).
+   Se activa solo con <html data-estilo="dot">, que pone la app cuando el tema activo es de la familia
+   zero-dot (Dot, Green, Amber, Ice, Red, Paper). Con cualquier otro tema sigue el estilo Frost de style.css.
+   Lo mismo que el shell de ZerØLayer: negro puro, una tinta, cajas TTY de 1 px con el título en el borde,
+   Departure Mono a tamaños de su rejilla, medidores de puntos y nada de halos, cristal ni cortes. */
+
+/* Departure Mono (Helena Zhang, OFL 1.1): la instalada o un recorte de 12 KB (fuentes/OFL.txt). */
+@font-face {
+  font-family: "Departure Dot";
+  src: local("DepartureMono Nerd Font"), local("DepartureMono Nerd Font Mono"), local("Departure Mono"), local("DepartureMono-Regular"),
+    url("fuentes/departure-mono.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root[data-estilo="dot"] {
+  --px-t: 16.5px; --px-g: 33px; --px-e: 66px;   /* los recalcula la app con la densidad de pantalla */
+  --px-s: calc(var(--px-t) * .75);              /* letra pequeña para la tabla y las etiquetas */
+  --letra: "Departure Dot", var(--mono);
+  --l: calc(var(--px-t) * 1.2727);
+  --tinta: var(--acento);
+  --fondo-2: var(--fondo);
+  --panel: var(--fondo);
+  --borde-2: color-mix(in srgb, var(--borde) 78%, var(--texto));
+  --brillo: var(--tinta);
+  --hielo: var(--tinta);
+  --seleccion: var(--tinta);
+  --apagado: color-mix(in srgb, var(--borde) 55%, var(--tenue));
+  --velo: color-mix(in srgb, var(--fondo) 92%, transparent);
+}
+
+[data-estilo="dot"] body { font: var(--px-s)/1.5 var(--letra); -webkit-font-smoothing: none; text-rendering: optimizeSpeed; }
+[data-estilo="dot"] *, [data-estilo="dot"] *::before, [data-estilo="dot"] *::after {
+  font-weight: 400 !important; font-synthesis: none; letter-spacing: 0 !important; text-shadow: none !important;
+  box-shadow: none !important; clip-path: none !important; backdrop-filter: none !important; }
+[data-estilo="dot"] :is(h1, h2, h3, b, button, input, textarea, select, .mono, pre, kbd) { font-family: var(--letra); }
+[data-estilo="dot"] ::selection { background: var(--tinta); color: var(--fondo); }
+[data-estilo="dot"] ::-webkit-scrollbar-thumb { background: var(--borde-2); }
+[data-estilo="dot"] input, [data-estilo="dot"] textarea { caret-color: var(--tinta); }
+[data-estilo="dot"] :is(button, input, textarea, select):focus-visible { outline: 1px solid var(--tinta); outline-offset: 2px; }
+
+/* fondo: trama de puntos y el Ø de ZerØLayer (máscara: toma la tinta del tema) */
+[data-estilo="dot"] .fondo-rejilla { background: radial-gradient(circle, color-mix(in srgb, var(--tinta) 9%, transparent) 0 1px, transparent 1.6px) 0 0 / 22px 22px; }
+[data-estilo="dot"] .fondo-rejilla::after { content: ""; position: absolute; right: 5vw; bottom: 7vh; width: min(40vh, 28vw); aspect-ratio: 25 / 31;
+  background: var(--tinta); opacity: .085; -webkit-mask: url("zero-puntos.svg") center / contain no-repeat; mask: url("zero-puntos.svg") center / contain no-repeat; }
+[data-estilo="dot"] .kanji { display: none; }
+
+/* lateral */
+[data-estilo="dot"] .lateral { background: var(--fondo); border-right: 1px solid var(--borde); width: max(212px, calc(var(--px-t) * 13)); }
+[data-estilo="dot"] .marca { border-bottom: 1px solid var(--borde); }
+[data-estilo="dot"] .marca-logo { transform: none; font: var(--px-t)/1 var(--letra); color: var(--tinta); }
+[data-estilo="dot"] .marca-logo span { color: var(--tenue); }
+[data-estilo="dot"] .marca-sub { font: var(--px-s) var(--letra); color: var(--tenue); }
+[data-estilo="dot"] nav button { font: var(--px-t)/1.3 var(--letra); color: var(--tenue); transition: none; }
+[data-estilo="dot"] nav button svg { stroke-width: 1.5; stroke-linecap: square; stroke-linejoin: miter; }
+[data-estilo="dot"] nav button:hover { color: var(--tinta); background: var(--superficie); }
+[data-estilo="dot"] nav button.activa { color: var(--fondo); background: var(--tinta); }
+[data-estilo="dot"] nav button.activa::before { display: none; }
+[data-estilo="dot"] nav button.activa kbd { color: var(--fondo); }
+[data-estilo="dot"] nav kbd { font: var(--px-s) var(--letra); }
+[data-estilo="dot"] nav kbd::before { content: "["; } [data-estilo="dot"] nav kbd::after { content: "]"; }
+[data-estilo="dot"] .insignia { background: var(--peligro); color: var(--fondo); font: var(--px-s)/1.4 var(--letra); }
+[data-estilo="dot"] .lateral-pie { border-top: 1px solid var(--borde); font: var(--px-s)/1.5 var(--letra); }
+[data-estilo="dot"] .lateral-pie b, [data-estilo="dot"] .lateral-pie .glifo { color: var(--tinta); }
+
+/* cabeceras «$ sys://…» y «> 01 // sección ────» */
+[data-estilo="dot"] .cabecera h1 { font: var(--px-g)/1.15 var(--letra); color: var(--tinta); }
+[data-estilo="dot"] .cabecera h1::after { content: "_"; margin-left: .25ch; animation: cursor 1.1s steps(1) infinite; }
+@keyframes cursor { 50% { opacity: 0; } }
+[data-estilo="dot"] .cabecera .pre { font: var(--px-t)/1.3 var(--letra); color: var(--tenue); }
+[data-estilo="dot"] .cabecera .pre::before { content: "$ "; color: var(--tinta); }
+[data-estilo="dot"] .cabecera .lado { font: var(--px-s) var(--letra); }
+[data-estilo="dot"] .pulso { border-radius: 50%; animation: none; }
+[data-estilo="dot"] h2.seccion { font: var(--px-t)/1 var(--letra); color: var(--texto); gap: 1ch; }
+[data-estilo="dot"] h2.seccion::before { content: ">"; color: var(--tinta); }
+[data-estilo="dot"] h2.seccion b { color: var(--tinta); }
+[data-estilo="dot"] h2.seccion::after { height: 0; background: none; border-top: 1px dashed var(--borde-2); }
+
+/* cajas TTY con el título incrustado en el borde */
+[data-estilo="dot"] .panel { background: var(--fondo); border: 1px solid var(--borde); }
+[data-estilo="dot"] .panel.brillo { border-color: var(--borde-2); }
+[data-estilo="dot"] .resumen { margin-top: calc(var(--l) / 2); }
+[data-estilo="dot"] .dato { padding-top: calc(var(--l) * .7); }
+[data-estilo="dot"] .dato > .k { position: absolute; top: calc(var(--l) / -2); left: 1ch; max-width: calc(100% - 2ch); padding: 0 1ch; background: var(--fondo);
+  font: var(--px-t)/var(--l) var(--letra); text-transform: lowercase; color: var(--tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-estilo="dot"] .dato .v { font: var(--px-g)/1.1 var(--letra); color: var(--tinta); }
+[data-estilo="dot"] .dato .v small { font: var(--px-s) var(--letra); margin-left: 1ch; }
+[data-estilo="dot"] .dato .s { font-size: var(--px-s); }
+[data-estilo="dot"] :is(.dato.principal, .dato.alarma) { background: var(--fondo); }
+[data-estilo="dot"] .dato.principal { border-color: var(--tinta); }
+[data-estilo="dot"] .dato.principal .v { color: var(--tinta); }
+[data-estilo="dot"] .dato.alarma { border-color: var(--peligro); }
+[data-estilo="dot"] .dato.alarma > .k, [data-estilo="dot"] .dato.alarma .v { color: var(--peligro); }
+
+/* límites: medidores de puntos */
+[data-estilo="dot"] .limite { grid-template-columns: 11ch 1fr 13ch; }
+[data-estilo="dot"] .limite .k { font: var(--px-s) var(--letra); white-space: nowrap; }
+[data-estilo="dot"] .limite .k b { font: var(--px-t) var(--letra); color: var(--tinta); }
+[data-estilo="dot"] .limite.n1 .k b { color: var(--aviso); } [data-estilo="dot"] .limite.n2 .k b { color: var(--peligro); }
+[data-estilo="dot"] .limite .r { font: var(--px-s) var(--letra); }
+[data-estilo="dot"] .pista { --c: var(--tinta); height: 8px; background: radial-gradient(circle, var(--borde-2) 0 1.5px, transparent 2px) 0 50% / 8px 8px repeat-x; }
+[data-estilo="dot"] .pista.n1, [data-estilo="dot"] .n1 .pista { --c: var(--aviso); }
+[data-estilo="dot"] .pista.n2, [data-estilo="dot"] .n2 .pista { --c: var(--peligro); }
+[data-estilo="dot"] .pista i { background: radial-gradient(circle, var(--c) 0 3px, transparent 3.4px) 0 50% / 8px 8px repeat-x; }
+[data-estilo="dot"] .pista.fina { height: 6px; background-size: 6px 6px; }
+[data-estilo="dot"] .pista.fina i { background: radial-gradient(circle, var(--c) 0 2px, transparent 2.4px) 0 50% / 6px 6px repeat-x; }
+
+/* «te necesita» */
+[data-estilo="dot"] .alerta { background: var(--fondo); border-color: var(--peligro); }
+[data-estilo="dot"] .alerta::before { width: 1px; }
+[data-estilo="dot"] .alerta .fila { border-bottom: 1px dashed color-mix(in srgb, var(--peligro) 40%, transparent); }
+[data-estilo="dot"] .alerta .tag { font: var(--px-s) var(--letra); text-transform: lowercase; }
+[data-estilo="dot"] .alerta .que b { color: var(--tinta); }
+
+/* sesiones */
+[data-estilo="dot"] .fila-s { font-size: var(--px-s); transition: none; }
+[data-estilo="dot"] .fila-s.cab { font: var(--px-s) var(--letra); background: var(--fondo); color: var(--tenue); text-transform: lowercase; border-bottom: 1px solid var(--borde-2); }
+[data-estilo="dot"] .fila-s:not(.cab) { border-bottom: 1px dashed var(--borde); }
+[data-estilo="dot"] .fila-s:not(.cab):hover { background: var(--superficie); }
+[data-estilo="dot"] .fila-s.sel { background: var(--tinta); color: var(--fondo); }
+[data-estilo="dot"] .fila-s.sel :is(.nombre b, .nombre small, .c, .c.modelo, .c.modo, .estado, .ctx) { color: var(--fondo); }
+[data-estilo="dot"] .fila-s.sel .pista { --c: var(--fondo); background-image: radial-gradient(circle, color-mix(in srgb, var(--fondo) 45%, var(--tinta)) 0 1.5px, transparent 2px); }
+[data-estilo="dot"] .fila-s.urge { background: color-mix(in srgb, var(--peligro) 10%, var(--fondo)); }
+[data-estilo="dot"] .fila-s.urge.sel { background: var(--peligro); }
+[data-estilo="dot"] .fila-s .nombre b { color: var(--tinta); }
+[data-estilo="dot"] .fila-s :is(.c, .nombre small) { font: var(--px-s) var(--letra); }
+[data-estilo="dot"] .fila-s .c.modelo { color: var(--texto); }
+[data-estilo="dot"] .estado { font: var(--px-s) var(--letra); text-transform: lowercase; }
+[data-estilo="dot"] .estado.working i { animation: none; }
+[data-estilo="dot"] .ctx { font: var(--px-s) var(--letra); }
+[data-estilo="dot"] .vacio b { font: var(--px-t) var(--letra); color: var(--tinta); }
+[data-estilo="dot"] .vacio b::before { content: "∅ "; }
+
+/* detalle */
+[data-estilo="dot"] .detalle { border-top: 1px solid var(--tinta); }
+[data-estilo="dot"] .detalle.urge { border-top-color: var(--peligro); }
+[data-estilo="dot"] .detalle h3 { font: var(--px-t)/1.3 var(--letra); color: var(--tinta); }
+[data-estilo="dot"] .detalle .ruta { font: var(--px-s) var(--letra); }
+[data-estilo="dot"] .datos { border-top: 1px dashed var(--borde); border-bottom: 1px dashed var(--borde); }
+[data-estilo="dot"] .datos div { font: var(--px-s) var(--letra); text-transform: lowercase; }
+[data-estilo="dot"] .datos b { font: var(--px-t) var(--letra); color: var(--tinta); }
+[data-estilo="dot"] .bloque { background: var(--fondo); border: 1px dashed var(--borde-2); border-left: 1px solid var(--c, var(--tinta)); }
+[data-estilo="dot"] .bloque .k { font: var(--px-s) var(--letra); color: var(--c, var(--tinta)); }
+[data-estilo="dot"] .bloque .k::before { content: "> "; }
+
+/* controles */
+[data-estilo="dot"] .boton { font: var(--px-s)/1.3 var(--letra); text-transform: lowercase; border: 1px solid var(--tinta); background: var(--tinta); color: var(--fondo); transition: none; }
+[data-estilo="dot"] .boton:hover { background: var(--fondo); color: var(--tinta); }
+[data-estilo="dot"] .boton.fantasma { background: transparent; border-color: var(--borde-2); color: var(--texto); }
+[data-estilo="dot"] .boton.fantasma:hover { border-color: var(--tinta); color: var(--tinta); }
+[data-estilo="dot"] .boton.rojo { background: transparent; border-color: var(--peligro); color: var(--peligro); }
+[data-estilo="dot"] .boton.rojo:hover { background: var(--peligro); color: var(--fondo); }
+[data-estilo="dot"] .boton kbd { border: 0; padding: 0; }
+[data-estilo="dot"] .boton kbd::before { content: "["; } [data-estilo="dot"] .boton kbd::after { content: "]"; }
+[data-estilo="dot"] .chip { font: var(--px-s)/1.4 var(--letra); text-transform: lowercase; border: 1px solid var(--borde-2); background: transparent; color: var(--tenue); }
+[data-estilo="dot"] .chip i { border-radius: 50%; width: 8px; height: 8px; background: transparent; border: 1px solid var(--tenue); }
+[data-estilo="dot"] .chip.on { color: var(--tinta); border-color: var(--tinta); background: transparent; }
+[data-estilo="dot"] .chip.on i { background: var(--tinta); border-color: var(--tinta); }
+[data-estilo="dot"] .etiqueta { font: var(--px-s)/1.3 var(--letra); text-transform: lowercase; }
+[data-estilo="dot"] .atajos { font: var(--px-s) var(--letra); }
+[data-estilo="dot"] .atajos kbd { border: 0; padding: 0; color: var(--tinta); }
+[data-estilo="dot"] .atajos kbd::before { content: "["; } [data-estilo="dot"] .atajos kbd::after { content: "]"; }
+
+/* mensajes */
+[data-estilo="dot"] .msg { border-left: 1px solid var(--c); }
+[data-estilo="dot"] .msg .cab { font: var(--px-s) var(--letra); }
+[data-estilo="dot"] .msg .cab b { color: var(--tinta); }
+[data-estilo="dot"] .msg pre { font: var(--px-s)/1.6 var(--letra); }
+
+/* work */
+[data-estilo="dot"] .proyecto h3 { font: var(--px-t)/1.3 var(--letra); color: var(--tinta); }
+[data-estilo="dot"] .progreso { font: var(--px-s) var(--letra); }
+[data-estilo="dot"] .lista-w { font-size: var(--px-s); }
+[data-estilo="dot"] .lista-w .f { border-bottom: 1px dashed var(--borde); }
+[data-estilo="dot"] .lista-w .f b { color: var(--tinta); }
+[data-estilo="dot"] .lista-w .f small, [data-estilo="dot"] .lista-w .marca-t { font: var(--px-s) var(--letra); }
+
+/* alta de proyecto, avisos */
+[data-estilo="dot"] .velo { background: var(--velo); }
+[data-estilo="dot"] .formulario h2 { font: var(--px-g)/1.2 var(--letra); color: var(--tinta); }
+[data-estilo="dot"] .formulario label { font: var(--px-s) var(--letra); }
+[data-estilo="dot"] .formulario label::first-line { color: var(--texto); }
+[data-estilo="dot"] .formulario :is(input, textarea, select) { font: var(--px-s) var(--letra); background: var(--fondo); border: 1px solid var(--borde-2); }
+[data-estilo="dot"] .formulario :is(input, textarea, select):focus { border-color: var(--tinta); }
+[data-estilo="dot"] .toast { background: var(--fondo); border: 1px solid var(--tinta); font: var(--px-s)/1.4 var(--letra); }
+[data-estilo="dot"] .toast::before { content: "> "; color: var(--tinta); }
+[data-estilo="dot"] .toast.error { border-color: var(--peligro); }
+[data-estilo="dot"] .toast.error::before { content: "! "; color: var(--peligro); }
+
+@media (max-width: 900px) {
+  [data-estilo="dot"] .lateral { width: 64px; }
+  [data-estilo="dot"] .marca::before { font: var(--px-g) var(--letra); color: var(--tinta); }
+}

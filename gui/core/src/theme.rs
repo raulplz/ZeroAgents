@@ -13,9 +13,23 @@ pub fn css_map() -> CssMap {
     CssMap::default().fallbacks("system-ui, sans-serif", "monospace")
 }
 
+/// ¿Tema de la familia ZERØ Dot de ZerØLayer 0.6 (`zero-dot`, `zero-dot-green`…, o con Departure Mono)?
+/// La interfaz usa entonces el estilo Dot: trama de puntos, letra de píxel y cajas de 1 px.
+pub fn is_dot(theme: &Theme) -> bool {
+    theme.id == "zero-dot" || theme.id.starts_with("zero-dot-") || theme.fuentes.mono.to_lowercase().contains("departure")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn familia_dot() {
+        let t = |j: &str| serde_json::from_str::<Theme>(j).unwrap();
+        assert!(is_dot(&t(r#"{"id":"zero-dot"}"#)) && is_dot(&t(r#"{"id":"zero-dot-paper"}"#)));
+        assert!(is_dot(&t(r#"{"id":"mio","fuentes":{"mono":"DepartureMono Nerd Font"}}"#)));
+        assert!(!is_dot(&Theme::default()) && !is_dot(&t(r#"{"id":"zero-dotty"}"#)));
+    }
 
     #[test]
     fn variables_con_los_nombres_de_zeroagents() {
