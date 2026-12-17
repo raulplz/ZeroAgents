@@ -3,6 +3,7 @@
 //! Comparte tipos y formato con el backend a través de `zeroagents-core`
 //! (sin la feature `native`).
 
+mod ajustes;
 mod app;
 mod mensajes;
 mod sesiones;

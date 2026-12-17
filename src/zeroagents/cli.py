@@ -217,6 +217,12 @@ def cmd_ajustes(args) -> int:
 
     if not args.seccion:
         cfg = config.load()
+        if getattr(args, "json", False):   # lo usa la GUI
+            print(json.dumps({"ruta": str(config.config_path()), "plataformas": [
+                {"id": p, "nombre": cls.label, "agentes": config.enabled(cfg, "agentes", p),
+                 "limites": config.enabled(cfg, "limites", p) if cls.has_limits else None}
+                for p, cls in ADAPTERS.items()]}, ensure_ascii=False))
+            return 0
         print(f"{'AGENTE':<14}{'SALE':<7}LÍMITES")
         for p in ADAPTERS:
             si = lambda s: "sí" if config.enabled(cfg, s, p) else "no"
@@ -234,7 +240,7 @@ def cmd_ajustes(args) -> int:
         print("Di qué cambiar, p. ej.: zeroagents ajustes limites codex=no", file=sys.stderr)
         return 2
     config.set_values(args.seccion, valores)
-    return cmd_ajustes(argparse.Namespace(seccion=None, valores=[]))
+    return cmd_ajustes(argparse.Namespace(seccion=None, valores=[], json=getattr(args, "json", False)))
 
 
 def cmd_tui(args) -> int:
@@ -466,6 +472,7 @@ def main(argv: list[str] | None = None) -> int:
                        help="qué agentes salen y de cuáles se ven los límites de 5 h y semanales")
     p.add_argument("seccion", nargs="?", choices=["agentes", "limites"])
     p.add_argument("valores", nargs="*", metavar="agente=sí|no")
+    p.add_argument("--json", action="store_true", help="en JSON (lo usa la GUI)")
     p.set_defaults(func=cmd_ajustes)
     sub.add_parser("doctor", help="comprueba la instalación").set_defaults(func=cmd_doctor)
 

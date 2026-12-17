@@ -33,6 +33,7 @@ pub fn platform(value: &str) -> &str {
     match value {
         "claude-code" => "Claude",
         "codex" => "Codex",
+        "opencode" => "OpenCode",
         other => other,
     }
 }

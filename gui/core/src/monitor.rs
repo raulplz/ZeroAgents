@@ -57,10 +57,14 @@ fn codex_cli_compatible() {
         r#"{"type":"session_meta","payload":{"id":"prueba","cwd":"/tmp/demo"}}"#, "\n",
         r#"{"type":"event_msg","payload":{"type":"task_complete"}}"#, "\n"
     )).unwrap();
+    // Solo Codex: las sesiones reales de Claude Code u OpenCode del equipo no cuentan aquí.
+    let config = dir.join("config.json");
+    std::fs::write(&config, r#"{"agentes": {"claude-code": false, "opencode": false}}"#).unwrap();
     let result = std::process::Command::new("python3")
-        .env("CODEX_HOME", &dir).env("PYTHONPATH", "../../src")
+        .env("CODEX_HOME", &dir).env("PYTHONPATH", "../../src").env("ZEROAGENTS_CONFIG", &config)
         .args(["-m", "zeroagents", "list", "--snapshot"]).output().unwrap();
     let snap: Snapshot = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(snap.agents.len(), 1);
     assert_eq!(snap.agents[0].status, crate::model::Status::YourTurn);
     assert_eq!(snap.agents[0].id, "prueba");
     std::fs::remove_dir_all(dir).unwrap();

@@ -112,6 +112,23 @@ pub struct Snapshot {
     pub limits: BTreeMap<String, Limits>,
 }
 
+/// Ajustes de `~/.config/zeroagents/config.json`, tal como los da `zeroagents ajustes --json`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Ajustes {
+    pub ruta: String,
+    pub plataformas: Vec<AjustePlataforma>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct AjustePlataforma {
+    pub id: String,
+    pub nombre: String,
+    /// Si sus sesiones salen en el panel.
+    pub agentes: bool,
+    /// Si se ven sus límites de 5 h y semanales; `None` si la plataforma no los da.
+    pub limites: Option<bool>,
+}
+
 /// Lo que el backend envía a la interfaz cada segundo.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Board {

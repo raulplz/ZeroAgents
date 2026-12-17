@@ -9,13 +9,14 @@ use zeroagents_core::theme::Theme;
 
 use crate::tauri::{self, NoArgs};
 use crate::util::{Toast, apply_theme};
-use crate::{mensajes, sesiones, work};
+use crate::{ajustes, mensajes, sesiones, work};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
     Sesiones,
     Mensajes,
     Work,
+    Ajustes,
 }
 
 /// Estado compartido por todas las vistas (todo son señales, así que es `Copy`).
@@ -144,6 +145,7 @@ pub fn App() -> impl IntoView {
             "1" | "s" => ctx.tab.set(Tab::Sesiones),
             "2" | "m" => ctx.tab.set(Tab::Mensajes),
             "3" | "w" => ctx.tab.set(Tab::Work),
+            "4" | "," => ctx.tab.set(Tab::Ajustes),
             _ => return,
         }
         e.prevent_default();
@@ -169,6 +171,7 @@ pub fn App() -> impl IntoView {
                     <NavButton tab=Tab::Sesiones label="Sesiones" key="1" icon=ICON_SESIONES badge=Signal::derive(needs) />
                     <NavButton tab=Tab::Mensajes label="Mensajes" key="2" icon=ICON_MENSAJES badge=Signal::derive(|| 0) />
                     <NavButton tab=Tab::Work label="Modo Work" key="3" icon=ICON_WORK badge=Signal::derive(|| 0) />
+                    <NavButton tab=Tab::Ajustes label="Ajustes" key="4" icon=ICON_AJUSTES badge=Signal::derive(|| 0) />
                 </nav>
                 <Pie />
             </aside>
@@ -177,6 +180,7 @@ pub fn App() -> impl IntoView {
                     Tab::Sesiones => sesiones::Sesiones().into_any(),
                     Tab::Mensajes => mensajes::Mensajes().into_any(),
                     Tab::Work => work::Work().into_any(),
+                    Tab::Ajustes => ajustes::Ajustes().into_any(),
                 }}
             </main>
         </div>
@@ -186,6 +190,7 @@ pub fn App() -> impl IntoView {
 
 const ICON_SESIONES: &str = "M3 4h18v6H3zM3 14h18v6H3zM7 7h.01M7 17h.01";
 const ICON_MENSAJES: &str = "M4 5h16v11H9l-5 4zM8 9h8M8 12h5";
+const ICON_AJUSTES: &str = "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4";
 const ICON_WORK: &str = "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5";
 
 #[component]
@@ -225,6 +230,17 @@ fn Pie() -> impl IntoView {
             None => "—",
         })
     };
+    // Las plataformas de las que hay sesiones ahora mismo.
+    let fuentes = move || {
+        ctx.board.with(|b| {
+            let mut v: Vec<&str> = b.as_ref().map_or(vec![], |b| {
+                b.snapshot.agents.iter().map(|a| zeroagents_core::fmt::platform(&a.platform)).collect()
+            });
+            v.sort_unstable();
+            v.dedup();
+            if v.is_empty() { "—".to_string() } else { v.join(" · ").to_uppercase() }
+        })
+    };
     view! {
         <div class="lateral-pie">
             <div>
@@ -233,7 +249,7 @@ fn Pie() -> impl IntoView {
                 <b>{move || ctx.theme.with(|t| t.nombre.to_uppercase())}</b>
             </div>
             <div>"AVISOS · " <b>{notifier}</b></div>
-            <div>"FUENTE · " <b>"CODEX"</b></div>
+            <div>"FUENTES · " <b>{fuentes}</b></div>
             <button class="boton fantasma mini" on:click=open_tui title="Abre el panel de terminal (zeroagents)">
                 "PANEL TERMINAL"
             </button>

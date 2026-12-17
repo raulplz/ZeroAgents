@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, State};
 use zeroagents_core::messages::{self, Message};
-use zeroagents_core::model::Board;
+use zeroagents_core::model::{Ajustes, Board};
 use zeroagents_core::monitor::Monitor;
 use zeroagents_core::notify::{self, Notifier};
 use zeroagents_core::theme::Theme;
@@ -98,6 +98,41 @@ fn zeroagents_cli() -> Option<PathBuf> {
         .map(|d| d.join("zeroagents"))
         .find(|p| p.is_file());
     from_path.or_else(|| Some(paths::home().join(".local/bin/zeroagents")).filter(|p| p.is_file()))
+}
+
+/// `zeroagents ajustes … --json`: el CLI de Python es el dueño de config.json.
+fn ajustes_cli(args: &[&str]) -> Result<Ajustes, String> {
+    let cli = zeroagents_cli().ok_or("No encuentro el comando `zeroagents` (Python).")?;
+    let out = Command::new(cli)
+        .arg("ajustes")
+        .args(args)
+        .arg("--json")
+        .output()
+        .map_err(|e| format!("No he podido ejecutar zeroagents: {e}"))?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+    }
+    serde_json::from_slice(&out.stdout).map_err(|e| format!("Respuesta inesperada de zeroagents: {e}"))
+}
+
+/// Qué agentes salen y de cuáles se ven los límites.
+#[tauri::command]
+async fn ajustes() -> Result<Ajustes, String> {
+    ajustes_cli(&[])
+}
+
+/// Cambia un ajuste: `seccion` es «agentes» o «limites»; `agente`, la plataforma.
+#[tauri::command]
+async fn set_ajuste(seccion: String, agente: String, valor: bool) -> Result<Ajustes, String> {
+    if !matches!(seccion.as_str(), "agentes" | "limites")
+        || agente.is_empty()
+        || agente.len() > 32
+        || !agente.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    {
+        return Err("Ajuste no válido.".into());
+    }
+    let par = format!("{agente}={}", if valor { "sí" } else { "no" });
+    ajustes_cli(&[&seccion, &par])
 }
 
 /// Arranca el líder de un proyecto con `zeroagents work start` (Python).
@@ -218,6 +253,8 @@ fn main() {
         .manage(app.clone())
         .invoke_handler(tauri::generate_handler![
             board,
+            ajustes,
+            set_ajuste,
             set_show_ended,
             focus_agent,
             theme,

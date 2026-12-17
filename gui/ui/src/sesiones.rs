@@ -67,13 +67,14 @@ fn panel(b: &Board, ctx: Ctx) -> impl IntoView + use<> {
     let needs: Vec<&Agent> = live.iter().copied().filter(|a| a.status.needs_you()).collect();
     let working = live.iter().filter(|a| a.status == Status::Working).count();
     let cost: f64 = live.iter().filter_map(|a| a.usage.cost_usd).sum();
-    let limits = b.snapshot.limits.values().next().cloned().unwrap_or_default();
+    let limits: Vec<(String, Limits)> =
+        b.snapshot.limits.iter().map(|(p, l)| (fmt::platform(p).to_uppercase(), l.clone())).collect();
     let now = b.now;
 
     view! {
         <header class="cabecera">
             <div>
-                <div class="pre">"SYS://MONITOR · CODEX"</div>
+                <div class="pre">"SYS://MONITOR · LOCAL"</div>
                 <h1>"Sesiones"</h1>
             </div>
             <div class="lado"><span><span class="pulso"></span>"EN VIVO · 1 S"</span><span>{clock(Some(now), now)}</span></div>
@@ -117,8 +118,9 @@ fn panel(b: &Board, ctx: Ctx) -> impl IntoView + use<> {
     }
 }
 
-fn limits_panel(l: &Limits, now: f64) -> impl IntoView + use<> {
-    let row = |label: &'static str, pct: Option<f64>, resets: Option<f64>| {
+/// Los límites de cada plataforma que tengas activada en Ajustes, uno debajo de otro.
+fn limits_panel(limits: &[(String, Limits)], now: f64) -> impl IntoView + use<> {
+    let row = |label: String, pct: Option<f64>, resets: Option<f64>| {
         view! {
             <div class=format!("limite {}", level_class(pct))>
                 <div class="k">{label}<b>{fmt::pct(pct)}</b></div>
@@ -127,12 +129,26 @@ fn limits_panel(l: &Limits, now: f64) -> impl IntoView + use<> {
             </div>
         }
     };
-    view! {
-        <div class="panel brillo limites">
-            {row("LÍMITE 5 H", l.five_hour_pct, l.five_hour_resets)}
-            {row("LÍMITE 7 D", l.seven_day_pct, l.seven_day_resets)}
-        </div>
+    if limits.is_empty() {
+        return view! {
+            <div class="panel dato limites">
+                <div class="k">"Límites de uso"</div>
+                <div class="v">"—"</div>
+                <div class="s">"ninguno activado · elige en Ajustes (4)"</div>
+            </div>
+        }
+        .into_any();
     }
+    let rows = limits
+        .iter()
+        .map(|(p, l)| {
+            view! {
+                {row(format!("{p} 5 H"), l.five_hour_pct, l.five_hour_resets)}
+                {row(format!("{p} 7 D"), l.seven_day_pct, l.seven_day_resets)}
+            }
+        })
+        .collect_view();
+    view! { <div class="panel brillo limites">{rows}</div> }.into_any()
 }
 
 fn alert(needs: &[&Agent], ctx: Ctx) -> impl IntoView + use<> {

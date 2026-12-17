@@ -34,7 +34,7 @@ Si un lector falla, el resto sigue y el error va a stderr. `zeroagents doctor` d
 
 ### Ajustes
 
-Tú decides qué agentes salen y de cuáles se ven los límites de 5 h y semanales en la cabecera. En la terminal, `s` abre los ajustes (espacio marca, Tab cambia de lista); desde la línea de órdenes:
+Tú decides qué agentes salen y de cuáles se ven los límites de 5 h y semanales en la cabecera. En la terminal, `s` abre los ajustes (espacio marca, Tab cambia de lista); en la GUI, la vista Ajustes (`4`); desde la línea de órdenes:
 
 ```bash
 zeroagents ajustes                        # cómo está

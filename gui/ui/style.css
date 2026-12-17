@@ -280,3 +280,12 @@ h2.seccion .chip { order: 6; }
   .fila-s > .ctx { min-width: 92px; }
   .detalle .datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Ajustes */
+.ajustes { display: grid; gap: 12px; }
+.ajustes p { margin: 0; color: var(--tenue); font: 12px var(--mono); }
+.ajustes .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.ajustes .chip { cursor: pointer; user-select: none; }
+.ajustes .chip:focus-visible { outline: 1px solid var(--acento); outline-offset: 2px; }
+p.nota { color: var(--tenue); font: 11px var(--mono); margin: 14px 0 0; }
+p.nota code { color: var(--texto); }
