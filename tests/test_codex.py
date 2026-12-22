@@ -55,3 +55,39 @@ def test_m_en_descripcion(tmp_path, monkeypatch):
             assert app.screen.query_one("#prompt").text == "m"
 
     asyncio.run(comprobar())
+
+
+def test_solo_relee_si_cambia(tmp_path, monkeypatch):
+    from zeroagents.adapters import codex
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path))
+    monkeypatch.setenv("ZEROAGENTS_STATE_DIR", str(tmp_path / "state"))
+    path = tmp_path / "sessions/2026/12/14/rollout-test.jsonl"
+    path.parent.mkdir(parents=True)
+    evento = lambda t: json.dumps({"type": "event_msg", "payload": {"type": t}}) + "\n"
+    path.write_text(json.dumps({"type": "session_meta", "payload": {"id": "a", "cwd": "/x"}}) + "\n" + evento("task_started"))
+    lecturas = []
+    real = codex.read_session
+    monkeypatch.setattr(codex, "read_session", lambda *a: lecturas.append(1) or real(*a))
+    c = CodexAdapter()
+    c.collect()[0][0].status = Status.ENDED     # tocar lo devuelto no ensucia la caché
+    assert c.collect()[0][0].status == Status.WORKING and len(lecturas) == 1
+    with path.open("a") as fh:
+        fh.write(evento("task_complete"))
+    assert c.collect()[0][0].status == Status.YOUR_TURN and len(lecturas) == 2
+
+
+def test_limites_de_una_sesion_ya_cerrada(tmp_path, monkeypatch):
+    import os
+    import time
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path))
+    monkeypatch.setenv("ZEROAGENTS_STATE_DIR", str(tmp_path / "state"))
+    now = time.time()
+    for nombre, hace, visto, pct in (("abierta", 60, "2026-12-14T10:00:00Z", 3), ("cerrada", 3600, "2026-12-14T11:30:00Z", 99)):
+        f = tmp_path / f"sessions/2026/12/14/rollout-{nombre}.jsonl"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({"type": "session_meta", "payload": {"id": nombre, "cwd": "/x"}}) + "\n" + json.dumps(
+            {"timestamp": visto, "type": "event_msg", "payload": {"type": "token_count", "rate_limits": {
+                "primary": {"window_minutes": 300, "used_percent": pct, "resets_at": now + 9000}}}}) + "\n")
+        os.utime(f, (now - hace, now - hace))
+    agents, limits = CodexAdapter().collect()
+    assert [a.id for a in agents] == ["abierta"] and limits.five_hour_pct == 99

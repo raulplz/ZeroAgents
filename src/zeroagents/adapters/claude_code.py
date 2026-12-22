@@ -117,7 +117,7 @@ def ingest_hook(data: dict, notify: bool = True) -> None:
         send(f"ZeroAgents · {name}", ev.get("msg") or "Te necesita")
 
 
-def ingest_statusline(data: dict) -> None:
+def ingest_statusline(data: dict, notify: bool = True) -> None:
     sid = data.get("session_id")
     if not sid:
         return
@@ -140,6 +140,10 @@ def ingest_statusline(data: dict) -> None:
         "rate_limits": data.get("rate_limits"),
     }
     store.write_snapshot(platform_dir(PLATFORM) / f"{sid}.status.json", snap)
+    if notify and (lim := _limits(snap)):
+        from zeroagents import avisos
+
+        avisos.enviar({PLATFORM: lim})
 
 
 def _registry_name(sid: str) -> str | None:
@@ -293,6 +297,11 @@ class TranscriptStats:
             self.remember("custom_title", d.get("customTitle"), t or self.last_t)
 
 
+def _line_matters(raw: bytes) -> bool:
+    """Casi todo el peso son resultados de herramientas, que aquí no se usan."""
+    return b'"usage"' in raw or b'"permissionMode"' in raw or b'-title"' in raw
+
+
 def transcript_path_for(cwd: str, sid: str) -> Path:
     guess = claude_dir() / "projects" / re.sub(r"[^A-Za-z0-9]", "-", cwd) / f"{sid}.jsonl"
     if guess.exists():
@@ -376,7 +385,7 @@ class ClaudeCodeAdapter(Adapter):
         if key not in self._transcripts:
             self._transcripts[key] = (store.JsonlTail(path), TranscriptStats())
         tail, stats = self._transcripts[key]
-        for d in tail.read_new():
+        for d in tail.iter_new(_line_matters):
             stats.apply(d)
         return stats
 
@@ -400,14 +409,17 @@ class ClaudeCodeAdapter(Adapter):
         sids = set(live) | (self._known_sessions() if include_ended else set())
         agents, limits = [], None
         for sid in sids:
-            agent, rate = self._build(sid, live.get(sid))
+            agent = self._build(sid, live.get(sid))
             if agent.alive or include_ended:
                 agents.append(agent)
+        # Los límites son de la cuenta: vale la última lectura aunque su sesión ya esté cerrada.
+        for path in self.dir.glob("*.status.json"):
+            rate = _limits(store.read_json(path) or {})
             if rate and (limits is None or (rate.observed_at or 0) > (limits.observed_at or 0)):
                 limits = rate
         return agents, limits
 
-    def _build(self, sid: str, reg: dict | None) -> tuple[Agent, Limits | None]:
+    def _build(self, sid: str, reg: dict | None) -> Agent:
         hooks = self._hook_state(sid)
         snap = store.read_json(self.dir / f"{sid}.status.json") or {}
         snap_t = snap.get("t", 0.0)
@@ -457,7 +469,7 @@ class ClaudeCodeAdapter(Adapter):
             requests=tx.requests,
             duration_ms=snap.get("duration_ms"),
         )
-        agent = Agent(
+        return Agent(
             platform=PLATFORM,
             id=sid,
             name=name or sid[:8],
@@ -477,7 +489,6 @@ class ClaudeCodeAdapter(Adapter):
             alive=alive,
             transcript=str(tpath),
         )
-        return agent, _limits(snap)
 
 
 def _limits(snap: dict) -> Limits | None:

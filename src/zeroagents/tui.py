@@ -9,12 +9,13 @@ from textual.containers import Horizontal
 from textual.theme import Theme
 from textual.widgets import DataTable, Footer, Static
 
-from zeroagents import fmt
+from zeroagents import avisos, fmt
 from zeroagents.focus import focus_pid
 from zeroagents.model import Agent, Snapshot, Status
 from zeroagents.monitor import Monitor
 from zeroagents.work_tui import WorkScreen, css as work_css
 from zeroagents.ajustes_tui import AjustesScreen, css as ajustes_css
+from zeroagents.uso_tui import UsoScreen, css as uso_css
 
 C = {
     "accent": "#4da3ff", "cyan": "#75c4e8", "ice": "#9cdcf5", "lavender": "#9faee8",
@@ -73,13 +74,14 @@ class ZeroAgents(App):
     }}
     #empty {{ padding: 2 4; color: {C['dim']}; display: none; }}
     #empty.on {{ display: block; }}
-    """ + work_css(C) + ajustes_css(C)
+    """ + work_css(C) + ajustes_css(C) + uso_css(C)
     BINDINGS = [
         Binding("q", "quit", "Salir"),
         Binding("f", "focus_agent", "Ir a su ventana (f/Enter)"),
         Binding("w", "work", "Modo Work"),
         Binding("a", "toggle_ended", "Mostrar cerradas"),
         Binding("r", "refresh", "Refrescar"),
+        Binding("u", "uso", "Uso"),
         Binding("s", "ajustes", "Ajustes"),
         Binding("j", "cursor_down", show=False),
         Binding("k", "cursor_up", show=False),
@@ -122,6 +124,7 @@ class ZeroAgents(App):
     def action_refresh(self) -> None:
         self.tick += 1
         self.snapshot = self.monitor.snapshot(include_ended=self.show_ended)
+        avisos.enviar(self.snapshot.limits)
         self._render_table()
         self._render_header()
         self._render_detail()
@@ -266,6 +269,9 @@ class ZeroAgents(App):
 
     def action_work(self) -> None:
         self.push_screen(WorkScreen(C, self.monitor))
+
+    def action_uso(self) -> None:
+        self.push_screen(UsoScreen())
 
     def action_ajustes(self) -> None:
         self.push_screen(AjustesScreen(C), lambda _cambio: self.action_refresh())

@@ -41,9 +41,12 @@ pub fn platform(value: &str) -> &str {
 /// `claude-opus-5-5` → `Opus 5.5`; `claude-sonnet-5-5[1m]` → `Sonnet 5.5 · 1M`.
 pub fn pretty_model(model_id: Option<&str>) -> Option<String> {
     let model_id = model_id?;
-    if model_id.starts_with("gpt-") { return Some(model_id.to_string()); }
     if model_id.is_empty() {
         return None;
+    }
+    // Los de otras plataformas se enseñan tal cual, como en `fmt.py`.
+    if !model_id.starts_with("claude-") {
+        return Some(model_id.to_string());
     }
     let big = model_id.contains("[1m]");
     let core = model_id.replace("[1m]", "");
@@ -162,6 +165,7 @@ mod tests {
             (Some("claude-haiku-4-5-20251001"), Some("Haiku 4.5")),
             (Some("claude-fable-5-1"), Some("Fable 5.1")),
             (Some("gpt-5"), Some("gpt-5")),
+            (Some("codex-auto-review"), Some("codex-auto-review")),
             (Some("<synthetic>"), Some("<synthetic>")),
             (None, None),
         ];

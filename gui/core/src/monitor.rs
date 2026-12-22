@@ -1,20 +1,90 @@
 //! Junta los agentes de todas las plataformas en una sola vista (port de `monitor.py`).
 
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+
 use crate::model::Snapshot;
 
-#[derive(Default)]
-pub struct Monitor;
+/// Habla con `zeroagents list --stream`: un solo proceso que recuerda lo ya leído. Lanzar uno
+/// nuevo en cada refresco releía enteras las transcripciones, que llegan a cientos de MB.
+pub struct Monitor {
+    /// Programa y argumentos previos a `list`.
+    cli: Vec<String>,
+    lector: Option<Lector>,
+}
+
+struct Lector {
+    child: Child,
+    entrada: ChildStdin,
+    salida: BufReader<ChildStdout>,
+}
+
+impl Lector {
+    fn pedir(&mut self, include_ended: bool) -> Option<Snapshot> {
+        self.entrada.write_all(if include_ended { b"todas\n" } else { b"abiertas\n" }).ok()?;
+        self.entrada.flush().ok()?;
+        let mut linea = String::new();
+        self.salida.read_line(&mut linea).ok()?;
+        serde_json::from_str(&linea).ok()
+    }
+}
+
+impl Drop for Lector {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl Default for Monitor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl Monitor {
-    pub fn new() -> Self { Self }
+    pub fn new() -> Self {
+        let local = crate::paths::home().join(".local/bin/zeroagents");
+        let cli = if local.is_file() { local.to_string_lossy().into_owned() } else { "zeroagents".into() };
+        Self::con(vec![cli])
+    }
+
+    pub fn con(cli: Vec<String>) -> Self {
+        Self { cli, lector: None }
+    }
+
+    fn orden(&self) -> Command {
+        let mut cmd = Command::new(&self.cli[0]);
+        cmd.args(&self.cli[1..]).arg("list");
+        cmd
+    }
+
+    fn abrir(&self) -> Option<Lector> {
+        let mut child =
+            self.orden().arg("--stream").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().ok()?;
+        let (entrada, salida) = (child.stdin.take()?, BufReader::new(child.stdout.take()?));
+        Some(Lector { child, entrada, salida })
+    }
 
     pub fn snapshot(&mut self, include_ended: bool) -> Snapshot {
-        let local = crate::paths::home().join(".local/bin/zeroagents");
-        let mut cmd = std::process::Command::new(if local.is_file() { local } else { "zeroagents".into() });
-        cmd.args(["list", "--snapshot"]);
-        if include_ended { cmd.arg("--all"); }
-        cmd.output().ok().filter(|o| o.status.success())
-            .and_then(|o| serde_json::from_slice(&o.stdout).ok()).unwrap_or_default()
+        if self.lector.is_none() {
+            self.lector = self.abrir();
+        }
+        if let Some(snap) = self.lector.as_mut().and_then(|l| l.pedir(include_ended)) {
+            return snap;
+        }
+        // Murió o es un comando anterior a `--stream`: una lectura suelta y se reintenta después.
+        self.lector = None;
+        let mut cmd = self.orden();
+        cmd.arg("--snapshot");
+        if include_ended {
+            cmd.arg("--all");
+        }
+        cmd.output()
+            .ok()
+            .filter(|o| o.status.success())
+            .and_then(|o| serde_json::from_slice(&o.stdout).ok())
+            .unwrap_or_default()
     }
 }
 
@@ -60,12 +130,30 @@ fn codex_cli_compatible() {
     // Solo Codex: las sesiones reales de Claude Code u OpenCode del equipo no cuentan aquí.
     let config = dir.join("config.json");
     std::fs::write(&config, r#"{"agentes": {"claude-code": false, "opencode": false}}"#).unwrap();
-    let result = std::process::Command::new("python3")
-        .env("CODEX_HOME", &dir).env("PYTHONPATH", "../../src").env("ZEROAGENTS_CONFIG", &config)
-        .args(["-m", "zeroagents", "list", "--snapshot"]).output().unwrap();
-    let snap: Snapshot = serde_json::from_slice(&result.stdout).unwrap();
+    let var = |k: &str, v: &std::path::Path| format!("{k}={}", v.display());
+    let mut monitor = Monitor::con(vec![
+        "env".into(),
+        var("CODEX_HOME", &dir),
+        var("ZEROAGENTS_STATE_DIR", &dir.join("state")),
+        var("ZEROAGENTS_CONFIG", &config),
+        "PYTHONPATH=../../src".into(),
+        "python3".into(),
+        "-m".into(),
+        "zeroagents".into(),
+    ]);
+    let snap = monitor.snapshot(false);
+    let pid = monitor.lector.as_ref().expect("el lector sigue abierto").child.id();
     assert_eq!(snap.agents.len(), 1);
     assert_eq!(snap.agents[0].status, crate::model::Status::YourTurn);
     assert_eq!(snap.agents[0].id, "prueba");
+    // El segundo refresco usa el mismo proceso; si se cae, se abre otro.
+    assert_eq!(monitor.snapshot(true).agents.len(), 1);
+    assert_eq!(monitor.lector.as_ref().unwrap().child.id(), pid);
+    monitor.lector.as_mut().unwrap().child.kill().unwrap();
+    monitor.lector.as_mut().unwrap().child.wait().unwrap();
+    assert_eq!(monitor.snapshot(false).agents.len(), 1);
+    assert_eq!(monitor.snapshot(false).agents.len(), 1);
+    assert_ne!(monitor.lector.as_ref().unwrap().child.id(), pid);
+    drop(monitor);
     std::fs::remove_dir_all(dir).unwrap();
 }

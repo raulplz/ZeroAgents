@@ -104,6 +104,17 @@ def test_registry_idle_clears_stale_permission(tmp_path, monkeypatch):
     events.write_text(json.dumps(ev("PermissionRequest", 100.0, msg="Bash: ls")) + "\n")
 
     busy = {"sessionId": "s1", "status": "busy", "statusUpdatedAt": 100_500, "cwd": "/x"}
-    assert adapter._build("s1", busy)[0].status is Status.PERMISSION
+    assert adapter._build("s1", busy).status is Status.PERMISSION
     idle = {**busy, "status": "idle", "statusUpdatedAt": 110_000}
-    assert adapter._build("s1", idle)[0].status is Status.YOUR_TURN
+    assert adapter._build("s1", idle).status is Status.YOUR_TURN
+
+
+def test_limites_de_una_sesion_ya_cerrada(tmp_path, monkeypatch):
+    monkeypatch.setenv("ZEROAGENTS_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    adapter = cc.ClaudeCodeAdapter()
+    for sid, t, pct in (("a", 100, 10), ("b", 200, 70)):
+        (adapter.dir / f"{sid}.status.json").write_text(
+            json.dumps({"t": t, "rate_limits": {"five_hour": {"used_percentage": pct, "resets_at": 9e9}}}))
+    agents, limits = adapter.collect()
+    assert agents == [] and limits.five_hour_pct == 70

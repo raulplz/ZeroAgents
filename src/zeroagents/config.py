@@ -2,7 +2,10 @@
 (los de 5 horas y los semanales). Se guardan en ~/.config/zeroagents/config.json:
 
     {"agentes": {"claude-code": true, "codex": true, "opencode": false},
-     "limites": {"claude-code": true, "codex": false}}
+     "limites": {"claude-code": true, "codex": false},
+     "avisos": {"claude-code": true, "codex": false}}
+
+`avisos` son las notificaciones al acercarte a un límite y cuando se renueva.
 
 Lo que no aparece en el archivo cuenta como activado, así que un agente nuevo sale sin tocar nada.
 El monitor relee el archivo en cada refresco: lo que cambies en la TUI, en la GUI o con
@@ -18,7 +21,7 @@ from pathlib import Path
 
 from zeroagents import store
 
-SECCIONES = ("agentes", "limites")
+SECCIONES = ("agentes", "limites", "avisos")
 
 
 def config_path() -> Path:
@@ -34,7 +37,7 @@ def config_path() -> Path:
 
 
 def load() -> dict[str, dict[str, bool]]:
-    """Los ajustes, siempre con las dos secciones; lo que no sea true/false se ignora."""
+    """Los ajustes, siempre con todas las secciones; lo que no sea true/false se ignora."""
     data = store.read_json(config_path()) or {}
     out: dict[str, dict[str, bool]] = {}
     for seccion in SECCIONES:

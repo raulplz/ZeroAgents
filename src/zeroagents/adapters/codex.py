@@ -1,8 +1,10 @@
 """Metadatos locales de Codex CLI. No se exportan prompts ni respuestas."""
+import copy
 import json
 import os
 import re
 import time
+from datetime import datetime
 from pathlib import Path
 
 from zeroagents.adapters.base import Adapter
@@ -31,6 +33,13 @@ def open_files():
         except OSError:
             continue
     return result
+
+
+def _epoch(ts):
+    try:
+        return datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+    except (AttributeError, ValueError):
+        return None
 
 
 def read_session(path, stamp, pid):
@@ -84,27 +93,57 @@ def read_session(path, stamp, pid):
                     win = rates.get(key) or {}
                     prefix = {300: "five_hour", 10080: "seven_day"}.get(win.get("window_minutes"))
                     if prefix:
-                        limits = limits or Limits(observed_at=stamp)
+                        limits = limits or Limits()
+                        limits.observed_at = _epoch(item.get("timestamp")) or stamp
                         setattr(limits, prefix + "_pct", win.get("used_percent"))
                         setattr(limits, prefix + "_resets", win.get("resets_at"))
         return agent, limits
+
+
+RECIENTES = 5    # registros cerrados en los que buscar los límites más recientes
 
 
 class CodexAdapter(Adapter):
     platform = "codex"
     label = "Codex"
 
+    def __init__(self):
+        self._leidas = {}   # ruta -> ((tamaño, fecha), agente, límites)
+
+    def _sesion(self, path, st, pid):
+        """Solo se relee si el registro ha cambiado."""
+        clave = (st.st_size, st.st_mtime_ns)
+        if self._leidas.get(path, (None,))[0] != clave:
+            self._leidas[path] = (clave, *read_session(path, st.st_mtime, None))
+        _, agent, limits = self._leidas[path]
+        agent = copy.deepcopy(agent)    # quien lo recibe lo modifica
+        agent.pid = pid
+        return agent, copy.copy(limits)
+
     def collect(self, include_ended=False):
         now = time.time()
         opened = open_files()
         agents, latest = [], None
+        registros = []
         for path in sessions().glob("*/*/*/rollout-*.jsonl"):
             try:
-                stamp = path.stat().st_mtime
+                registros.append((path, path.stat()))
+            except OSError:
+                continue
+        # Los límites son de la cuenta: cuentan también los de las últimas sesiones ya cerradas.
+        registros.sort(key=lambda r: r[1].st_mtime, reverse=True)
+        for i, (path, st) in enumerate(registros):
+            try:
+                stamp = st.st_mtime
                 pid = opened.get(path)
-                if not pid and now - stamp > (86400 if include_ended else 900):
+                sale = pid or now - stamp <= (86400 if include_ended else 900)
+                if not sale and i >= RECIENTES:
                     continue
-                agent, limits = read_session(path, stamp, pid)
+                agent, limits = self._sesion(path, st, pid)
+                if limits and (not latest or limits.observed_at > latest.observed_at):
+                    latest = limits
+                if not sale:
+                    continue
                 if re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", agent.id):
                     hook = read_json(state_dir() / "codex" / f"{agent.id}.json")
                     if isinstance(hook, dict) and hook.get("t", 0) >= stamp - 2:
@@ -112,8 +151,6 @@ class CodexAdapter(Adapter):
                 if not pid and now - stamp > 900:
                     agent.alive, agent.status = False, Status.ENDED
                 agents.append(agent)
-                if limits and (not latest or stamp > latest.observed_at):
-                    latest = limits
             except (OSError, ValueError, TypeError, KeyError, AttributeError):
                 continue
         return agents, latest

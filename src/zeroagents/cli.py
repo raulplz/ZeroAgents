@@ -42,7 +42,7 @@ def cmd_statusline(args) -> int:
     from zeroagents.adapters.claude_code import ingest_statusline
 
     try:
-        ingest_statusline(data)
+        ingest_statusline(data, notify=not args.no_notify)
     except Exception as exc:
         print(f"zeroagents: {exc}", file=sys.stderr)
     if args.chain:
@@ -61,14 +61,43 @@ def cmd_statusline(args) -> int:
     return 0
 
 
+def _snapshot_json(snap) -> str:
+    from dataclasses import asdict
+
+    return json.dumps(asdict(snap), default=lambda e: e.name.lower())
+
+
+def _stream() -> int:
+    """Lo usa la GUI: por cada línea que llega («abiertas» o «todas») responde con una instantánea.
+    Un solo proceso recuerda lo ya leído, en vez de releer cada registro en cada refresco."""
+    from zeroagents import avisos
+    from zeroagents.monitor import Monitor
+
+    monitor = Monitor()
+    for orden in sys.stdin:     # al cerrarse la GUI se cierra la entrada y esto termina
+        snap = monitor.snapshot(include_ended=orden.strip() == "todas")
+        print(_snapshot_json(snap), flush=True)
+        avisos.enviar(snap.limits)
+    return 0
+
+
+def cmd_uso(args) -> int:
+    from zeroagents import uso
+
+    r = uso.resumen(uso.actualizar(), dias=max(1, min(args.dias, 366)))
+    print(uso.como_json(r) if args.json else uso.texto(r))
+    return 0
+
+
 def cmd_list(args) -> int:
     from zeroagents import fmt
     from zeroagents.monitor import Monitor
 
+    if args.stream:
+        return _stream()
     snap = Monitor().snapshot(include_ended=args.all)
     if args.snapshot:
-        from dataclasses import asdict
-        print(json.dumps(asdict(snap), default=lambda e: e.name.lower()))
+        print(_snapshot_json(snap))
         return 0
     if args.json:
         payload = {
@@ -211,7 +240,8 @@ def cmd_doctor(args) -> int:
 def cmd_ajustes(args) -> int:
     """zeroagents ajustes                      → enseña los ajustes
     zeroagents ajustes agentes opencode=no    → oculta OpenCode del panel
-    zeroagents ajustes limites codex=no       → no enseña los límites de Codex"""
+    zeroagents ajustes limites codex=no       → no enseña los límites de Codex
+    zeroagents ajustes avisos codex=no        → no avisa al acercarte a los límites de Codex"""
     from zeroagents import config
     from zeroagents.adapters import ADAPTERS
 
@@ -220,13 +250,15 @@ def cmd_ajustes(args) -> int:
         if getattr(args, "json", False):   # lo usa la GUI
             print(json.dumps({"ruta": str(config.config_path()), "plataformas": [
                 {"id": p, "nombre": cls.label, "agentes": config.enabled(cfg, "agentes", p),
-                 "limites": config.enabled(cfg, "limites", p) if cls.has_limits else None}
+                 "limites": config.enabled(cfg, "limites", p) if cls.has_limits else None,
+                 "avisos": config.enabled(cfg, "avisos", p) if cls.has_limits else None}
                 for p, cls in ADAPTERS.items()]}, ensure_ascii=False))
             return 0
-        print(f"{'AGENTE':<14}{'SALE':<7}LÍMITES")
+        print(f"{'AGENTE':<14}{'SALE':<7}{'LÍMITES':<10}AVISOS")
         for p in ADAPTERS:
             si = lambda s: "sí" if config.enabled(cfg, s, p) else "no"
-            print(f"{p:<14}{si('agentes'):<7}{si('limites') if ADAPTERS[p].has_limits else '—'}")
+            lim, avi = (si("limites"), si("avisos")) if ADAPTERS[p].has_limits else ("—", "—")
+            print(f"{p:<14}{si('agentes'):<7}{lim:<10}{avi}")
         print(f"\n{config.config_path()}")
         return 0
     valores = {}
@@ -438,7 +470,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--json", action="store_true")
     p.add_argument("--all", action="store_true", help="incluye sesiones cerradas en las últimas 24 h")
     p.add_argument("--snapshot", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--stream", action="store_true", help=argparse.SUPPRESS)
     p.set_defaults(func=cmd_list)
+
+    p = sub.add_parser("uso", help="tokens por día, modelo y carpeta (Claude Code y Codex)")
+    p.add_argument("--dias", type=int, default=14, help="cuántos días, contando hoy (14)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_uso)
 
     p = sub.add_parser("messages", aliases=["mensajes"],
                        help="encargos, entregas y mensajes entre agentes (-f para verlos en vivo)")
@@ -459,6 +497,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("statusline", help="(lo usa Claude Code) guarda la statusline y la pinta")
     p.add_argument("--chain", help="statusline original a la que pasar los datos")
+    p.add_argument("--no-notify", action="store_true", help="sin avisos de límites")
     p.set_defaults(func=cmd_statusline)
 
     p = sub.add_parser("install", help="conecta Claude Code (Codex y OpenCode no necesitan nada)")
@@ -470,7 +509,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("ajustes", aliases=["settings"],
                        help="qué agentes salen y de cuáles se ven los límites de 5 h y semanales")
-    p.add_argument("seccion", nargs="?", choices=["agentes", "limites"])
+    p.add_argument("seccion", nargs="?", choices=["agentes", "limites", "avisos"])
     p.add_argument("valores", nargs="*", metavar="agente=sí|no")
     p.add_argument("--json", action="store_true", help="en JSON (lo usa la GUI)")
     p.set_defaults(func=cmd_ajustes)

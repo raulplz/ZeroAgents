@@ -79,7 +79,7 @@ def place(cwd: str) -> str:
     if not cwd:
         return "—"
     home = str(Path.home())
-    return "~" + cwd[len(home):] if cwd.startswith(home) else cwd
+    return "~" + cwd[len(home):] if cwd == home or cwd.startswith(home + "/") else cwd
 
 
 def bar(pct: float | None, cells: int = 5) -> str:
@@ -95,4 +95,9 @@ def clip(text: str, width: int) -> str:
 
 
 def clock(epoch: float | None) -> str:
-    return time.strftime("%H:%M", time.localtime(epoch)) if epoch else "—"
+    """Hora local; con el día delante si falta más de un día."""
+    if not epoch:
+        return "—"
+    t = time.localtime(epoch)
+    dia = ("lun ", "mar ", "mié ", "jue ", "vie ", "sáb ", "dom ")[t.tm_wday] if epoch - time.time() > 86400 else ""
+    return dia + time.strftime("%H:%M", t)

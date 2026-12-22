@@ -122,6 +122,30 @@ h2.seccion .chip { order: 6; }
 .limite.n2 .k b { color: var(--peligro); text-shadow: 0 0 14px color-mix(in srgb, var(--peligro) 50%, transparent); }
 .limite.n1 .k b { color: var(--aviso); }
 
+/* uso */
+.uso-resumen { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cabecera .chips { display: flex; gap: 8px; }
+button.chip { font-family: inherit; }
+.uso-dias { display: flex; gap: 6px; align-items: stretch; }
+.uso-dias .col { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; text-align: center; font: 10.5px var(--mono); color: var(--tenue); white-space: nowrap; }
+.uso-dias .n, .uso-dias .d { min-height: 1.3em; display: flex; justify-content: center; }
+.uso-dias .n { color: var(--texto); }
+.uso-dias .hueco { position: relative; height: 130px; border-bottom: 1px solid var(--borde-2); }
+.uso-dias .hueco i { position: absolute; left: 12%; right: 12%; bottom: 0; background: linear-gradient(0deg, color-mix(in srgb, var(--acento) 45%, transparent), var(--acento)); }
+.uso-dias .col:hover .hueco i { background: var(--hielo); }
+.uso-tabla { padding-block: 6px; }
+.fila-u { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(60px, 1fr) repeat(3, 76px) 104px; gap: 14px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--borde); font-size: 13.5px; }
+.fila-u:last-child { border-bottom: 0; }
+.fila-u .nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--brillo); }
+.fila-u .num { text-align: right; font: 12.5px var(--mono); font-variant-numeric: tabular-nums; }
+.fila-u.cab, .fila-u.cab .num { font: 10.5px var(--mono); letter-spacing: .12em; color: var(--tenue); text-transform: uppercase; }
+@media (max-width: 900px) { .uso-resumen { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .resumen.uso-resumen { grid-template-columns: minmax(0, 1fr); } .uso-resumen .s { display: none; }
+  .uso-dias { gap: 3px; } .uso-dias .n { display: none; } .uso-dias .col:not(:nth-last-child(4n + 1)) .d { visibility: hidden; }
+}
+@media (max-width: 720px) { .fila-u { grid-template-columns: minmax(0, 1fr) 70px; } .fila-u .medio, .fila-u .pista, .fila-u.cab > :nth-child(2) { display: none; } }
+
 /* aviso «te necesita» */
 .alerta { margin-top: 14px; padding: 4px 18px; border-color: color-mix(in srgb, var(--peligro) 60%, transparent);
   background: linear-gradient(90deg, color-mix(in srgb, var(--peligro) 16%, transparent), color-mix(in srgb, var(--panel) 90%, transparent) 70%); }

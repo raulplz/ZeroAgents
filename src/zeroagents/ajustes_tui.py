@@ -17,7 +17,7 @@ from zeroagents.adapters import ADAPTERS
 def css(c: dict) -> str:
     return f"""
     AjustesScreen {{ align: center middle; }}
-    #ajustes {{ width: 62; height: auto; padding: 1 2; border: round {c['accent']}; background: {c['bg']}; }}
+    #ajustes {{ width: 62; height: auto; max-height: 95%; overflow-y: auto; padding: 1 2; border: round {c['accent']}; background: {c['bg']}; }}
     #ajustes Static.titulo {{ color: {c['fg']}; text-style: bold; margin-top: 1; }}
     #ajustes Static.nota {{ color: {c['dim']}; }}
     #ajustes SelectionList {{ height: auto; border: none; background: {c['bg']}; padding: 0; }}
@@ -46,6 +46,11 @@ class AjustesScreen(ModalScreen[bool]):
                 *(Selection(cls.label, cls.platform, config.enabled(cfg, "limites", cls.platform))
                   for cls in con_limites),
                 id="limites")
+            yield Static("Avisar al 80 % y al 95 % de un límite, y al renovarse", classes="titulo")
+            yield SelectionList[str](
+                *(Selection(cls.label, cls.platform, config.enabled(cfg, "avisos", cls.platform))
+                  for cls in con_limites),
+                id="avisos")
             yield Static(str(config.config_path()), classes="nota")
         yield Footer()
 

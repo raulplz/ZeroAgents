@@ -11,6 +11,9 @@ La terminal (Python, `src/zeroagents`) y la GUI (Rust, `gui/core`) leen y escrib
 | Mensajes entre agentes | `claude-code/<sesión>.messages.jsonl` y `<proyecto>/.zeroagents/mensajes.jsonl` | hooks, solo añadir | TUI, GUI |
 | Statusline | `claude-code/<sesión>.status.json` | `zeroagents statusline`, reemplazo atómico | TUI, GUI |
 | Libro de subagentes | `claude-code/<sesión>.agents.json` | hooks (`flock`) | solo Python |
+| Uso acumulado | `uso.json` (+ `.lock`) | `zeroagents uso` (`flock`), también desde la TUI y la GUI | solo Python |
+| Límites ya avisados | `avisos-limites.json` (+ `.lock`) | statusline, TUI y `list --stream` (`flock`) | solo Python |
+| Ajustes | `~/.config/zeroagents/config.json` | `zeroagents ajustes` (`flock`), también desde la TUI y la GUI | solo Python |
 | Registro de proyectos Work | `work/projects.json` (+ `.lock`) | TUI y GUI (`flock`) | TUI, GUI |
 | Plan del equipo | `<proyecto>/.zeroagents/team.json` | arquitecto (Python), atómico | TUI, GUI |
 | Copia de la statusline original | `install.json` | `zeroagents install` | `zeroagents uninstall` |
@@ -18,7 +21,7 @@ La terminal (Python, `src/zeroagents`) y la GUI (Rust, `gui/core`) leen y escrib
 | Sesiones de Claude Code, equipos, tareas | `~/.claude/` (`CLAUDE_CONFIG_DIR`) | Claude Code | TUI, GUI (solo lectura) |
 | Tema | `~/.config/zerolayer/theme.json` | ZerØLayer | GUI (solo lectura) |
 
-No hay archivo de configuración propio, ni sockets, ni demonio: las dos interfaces son clientes del mismo estado. Los procesos que escriben son los **hooks de Claude Code** (muchos y simultáneos), `zeroagents install/uninstall` y `work new/start` (Python), y `work::register` (Rust, para cuando la GUI añada proyectos). El estado con más de 7 días lo borra cualquiera de las dos al arrancar (es idempotente).
+No hay sockets ni demonio: las dos interfaces son clientes del mismo estado. La GUI mantiene abierto un `zeroagents list --stream` mientras está en marcha: le escribe una línea (`abiertas` o `todas`) por refresco y recibe una instantánea JSON por línea. Los procesos que escriben son los **hooks de Claude Code** (muchos y simultáneos), `zeroagents install/uninstall` y `work new/start` (Python), y `work::register` (Rust, para cuando la GUI añada proyectos). El estado con más de 7 días lo borra cualquiera de las dos al arrancar (es idempotente).
 
 La **ingesta** (hooks y statusline) es solo Python: la GUI necesita el comando `zeroagents` instalado para tener datos. Por eso `install.sh gui` lo instala si falta y `uninstall.sh tui` lo conserva mientras la GUI esté instalada.
 

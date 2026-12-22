@@ -110,27 +110,34 @@ class JsonlTail:
         self.offset = 0
 
     def read_new(self) -> list[dict]:
+        return list(self.iter_new())
+
+    def iter_new(self, interesa: Callable[[bytes], bool] | None = None) -> Iterator[dict]:
+        """Línea a línea: una transcripción puede ocupar cientos de MB. `interesa` descarta
+        por los bytes las líneas que no hace falta interpretar."""
         try:
             size = self.path.stat().st_size
+            if size < self.offset:   # el archivo se ha truncado o reemplazado
+                self.offset = 0
+            if size == self.offset:
+                return
+            fh = self.path.open("rb")
         except OSError:
-            return []
-        if size < self.offset:   # el archivo se ha truncado o reemplazado
-            self.offset = 0
-        if size == self.offset:
-            return []
-        with self.path.open("rb") as fh:
+            return
+        with fh:
             fh.seek(self.offset)
-            chunk = fh.read(size - self.offset)
-        # Deja para la próxima vez una línea que aún se esté escribiendo.
-        end = chunk.rfind(b"\n") + 1
-        self.offset += end
-        out = []
-        for raw in chunk[:end].splitlines():
-            try:
-                out.append(json.loads(raw))
-            except ValueError:
-                continue
-        return out
+            for raw in fh:
+                if not raw.endswith(b"\n"):
+                    return           # aún se está escribiendo: para la próxima vez
+                self.offset += len(raw)
+                if interesa and not interesa(raw):
+                    continue
+                try:
+                    d = json.loads(raw)
+                except ValueError:
+                    continue
+                if isinstance(d, dict):
+                    yield d
 
 
 def prune(directory: Path, max_age_days: float = 7) -> None:

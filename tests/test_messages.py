@@ -111,3 +111,14 @@ def test_format_clips_long_bodies():
     assert "14 líneas más" in out and "l19" not in out
     assert "l19" in M.format_message({"t": 0, "kind": "entrega", "de": "a", "para": "b", "texto": text},
                                      full=True, color=False)
+
+
+def test_sources_junta_las_dos_plataformas(tmp_path, monkeypatch):
+    from zeroagents import messages
+    from zeroagents.paths import platform_dir
+
+    monkeypatch.setenv("ZEROAGENTS_STATE_DIR", str(tmp_path))
+    for p, sid in (("claude-code", "abc"), ("codex", "xyz")):
+        (platform_dir(p) / f"{sid}.messages.jsonl").write_text("{}\n")
+    assert [f.name[:3] for f in messages.sources(None, None)] == ["abc", "xyz"]
+    assert [f.name[:3] for f in messages.sources(None, "xy")] == ["xyz"]

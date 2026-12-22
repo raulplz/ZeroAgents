@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 
-from zeroagents import config
+from zeroagents import avisos, config
 from zeroagents.adapters import ADAPTERS
 from zeroagents.model import Snapshot
 
@@ -26,7 +26,7 @@ class Monitor:
                 continue
             agents.extend(found)
             if lim and config.enabled(cfg, "limites", adapter.platform):
-                limits[adapter.platform] = lim
+                limits[adapter.platform] = avisos.al_dia(lim)
         # Primero lo que te necesita; dentro de cada estado, lo más reciente.
         agents.sort(key=lambda a: (a.status.rank, -(a.last_activity or 0)))
         return Snapshot(agents=agents, limits=limits)

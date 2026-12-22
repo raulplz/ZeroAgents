@@ -18,11 +18,11 @@ Puedes instalar solo la terminal con `./install.sh tui` o el escritorio con `./i
 
 ## Monitor
 
-Abre `zeroagents` o `zeroagents-gui`. En la terminal pulsa `w` para entrar en Work, `s` para los ajustes, `a` para mostrar sesiones antiguas, `f` para enfocar una ventana cuando se conoce el proceso y `q` para salir. Para scripts usa `zeroagents list --json`.
+Abre `zeroagents` o `zeroagents-gui`. En la terminal pulsa `w` para entrar en Work, `u` para el uso, `s` para los ajustes, `a` para mostrar sesiones antiguas, `f` para enfocar una ventana cuando se conoce el proceso y `q` para salir. Para scripts usa `zeroagents list --json`.
 
 La GUI sigue el tema de ZerØLayer (`~/.config/zerolayer/theme.json`). Con un tema de la familia ZERØ Dot (`zero-dot`, `zero-dot-green`, `-amber`, `-ice`, `-red`, `-paper`) cambia al estilo Dot (`gui/ui/dot.css`): trama de puntos, Departure Mono a tamaños nítidos, cajas de 1 px y medidores de puntos. Con otro tema se queda en Frost. La fuente incluida es un recorte de Departure Mono con licencia SIL OFL 1.1 (`gui/ui/fuentes/OFL.txt`).
 
-El lector consulta metadatos de los registros locales en `$CODEX_HOME/sessions` (por defecto `~/.codex/sessions`). El formato interno puede cambiar. Se lee la cabecera y hasta 512 KiB del final por sesión. Algunos datos pueden faltar. Sin un proceso identificable se considera reciente una sesión durante 15 minutos. Con `--all` se incluyen las últimas 24 horas. Los estados de actividad son aproximados. El contexto es una estimación a partir del último uso disponible. Los límites solo se muestran si el registro identifica sus ventanas. El coste queda sin estimar.
+El lector consulta metadatos de los registros locales en `$CODEX_HOME/sessions` (por defecto `~/.codex/sessions`). El formato interno puede cambiar. Se lee la cabecera y hasta 512 KiB del final por sesión, y solo cuando el registro cambia. Algunos datos pueden faltar. Sin un proceso identificable se considera reciente una sesión durante 15 minutos. Con `--all` se incluyen las últimas 24 horas. Los estados de actividad son aproximados. El contexto es una estimación a partir del último uso disponible. Los límites solo se muestran si el registro identifica sus ventanas. El coste queda sin estimar.
 
 ### Plataformas
 
@@ -34,21 +34,30 @@ Si un lector falla, el resto sigue y el error va a stderr. `zeroagents doctor` d
 
 ### Ajustes
 
-Tú decides qué agentes salen y de cuáles se ven los límites de 5 h y semanales en la cabecera. En la terminal, `s` abre los ajustes (espacio marca, Tab cambia de lista); en la GUI, la vista Ajustes (`4`); desde la línea de órdenes:
+Tú decides qué agentes salen y de cuáles se ven los límites de 5 h y semanales en la cabecera. En la terminal, `s` abre los ajustes (espacio marca, Tab cambia de lista); en la GUI, la vista Ajustes (`5`); desde la línea de órdenes:
 
 ```bash
 zeroagents ajustes                        # cómo está
 zeroagents ajustes limites codex=no       # sin los límites de Codex
 zeroagents ajustes agentes opencode=no    # sin las sesiones de OpenCode
+zeroagents ajustes avisos codex=no        # sin avisos al acercarte a los límites de Codex
 ```
 
 Se guardan en `~/.config/zeroagents/config.json` (o `ZEROAGENTS_CONFIG`) y se aplican al momento en la terminal, la GUI y `list --json`. Por defecto sale todo.
+
+### Uso
+
+`zeroagents uso` suma los tokens por día, modelo y carpeta de Claude Code y Codex (`--dias 30`, `--json`). También está en la terminal (`u`) y en la GUI (vista Uso, `4`). Los «nuevos» son entrada, escritura en caché y salida; la caché releída va aparte. Solo se guardan sumas, en `uso.json` de la carpeta de estado: la primera vez lee todos los registros y después solo lo nuevo, y conserva lo ya sumado aunque el agente borre sus registros antiguos. OpenCode no se incluye.
+
+### Avisos de límites
+
+Una notificación al llegar al 80 % y al 95 % del límite de 5 h o del semanal, y otra cuando se renueva. En Claude Code los comprueba la statusline, sin tener nada abierto; en Codex, y para el aviso de renovación, hace falta la terminal o la GUI abierta (en Claude Code también lo da la siguiente actualización de la statusline). `zeroagents install --no-notify` los quita junto con el resto de avisos de Claude Code.
 
 ### Avisos y eventos opcionales
 
 Para Codex, revisa [extras/hooks.json](extras/hooks.json) e integra sus eventos en tu archivo de hooks de Codex sin sobrescribir otros. La plantilla presupone que el ejecutable está en `~/.local/bin`. Revisa las definiciones en `/hooks` según la [guía de OpenAI](https://developers.openai.com/codex/hooks/). El monitor básico funciona sin estos permisos.
 
-Los hooks registran cambios de estado y el inicio o fin de un subagente. No aprueban acciones ni guardan prompts o respuestas. La GUI puede avisar de esperas. Para ver los eventos globales usa `zeroagents messages --all-sessions -f`. Un evento de fin no demuestra que la tarea haya tenido éxito.
+Los hooks registran cambios de estado y el inicio o fin de un subagente. No aprueban acciones ni guardan prompts o respuestas. La GUI avisa de las esperas de Codex y OpenCode; de las de Claude Code, solo si sus hooks no notifican ya. Para ver los eventos globales usa `zeroagents messages --all-sessions -f`. Un evento de fin no demuestra que la tarea haya tenido éxito.
 
 ## Modo Work
 

@@ -62,6 +62,11 @@ pub fn Ajustes() -> impl IntoView {
                     .iter()
                     .filter_map(|p| p.limites.map(|on| interruptor(p, "limites", on)))
                     .collect_view();
+                let avisos = d
+                    .plataformas
+                    .iter()
+                    .filter_map(|p| p.avisos.map(|on| interruptor(p, "avisos", on)))
+                    .collect_view();
                 let sin_limites: Vec<String> =
                     d.plataformas.iter().filter(|p| p.limites.is_none()).map(|p| p.nombre.clone()).collect();
                 view! {
@@ -77,6 +82,11 @@ pub fn Ajustes() -> impl IntoView {
                         {(!sin_limites.is_empty()).then(|| view! {
                             <p class="nota">{format!("{} no da límites de cuenta.", sin_limites.join(" y "))}</p>
                         })}
+                    </div>
+                    <h2 class="seccion">"Avisos de límites"</h2>
+                    <div class="panel ajustes">
+                        <p>"Una notificación al llegar al 80 % y al 95 % de un límite, y otra cuando se renueva."</p>
+                        <div class="chips">{avisos}</div>
                     </div>
                     <p class="nota">
                         {format!("Se guardan en {}. ", d.ruta)}

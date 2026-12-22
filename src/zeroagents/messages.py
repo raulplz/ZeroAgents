@@ -25,6 +25,7 @@ borra a los 7 días) y, si el proyecto tiene carpeta `.zeroagents/`, también en
 
 from __future__ import annotations
 
+import glob
 import json
 import os
 import sys
@@ -198,10 +199,8 @@ def sources(project: Path | None, session: str | None) -> list[Path]:
     """Archivos de los que leer: el registro del proyecto o el estado propio."""
     if project is not None:
         return [project / PROJECT_LOG]
-    directory = platform_dir("codex")
-    if session:
-        return sorted(directory.glob(f"{session}*.messages.jsonl"))
-    return sorted(directory.glob("*.messages.jsonl"))
+    patron = f"{glob.escape(session)}*.messages.jsonl" if session else "*.messages.jsonl"
+    return [f for p in ("claude-code", "codex") for f in sorted(platform_dir(p).glob(patron))]
 
 
 def load(paths: list[Path], since: float | None = None) -> list[dict]:

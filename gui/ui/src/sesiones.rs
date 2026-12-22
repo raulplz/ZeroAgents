@@ -55,7 +55,7 @@ pub fn Sesiones() -> impl IntoView {
     let ctx = Ctx::get();
     move || {
         ctx.board.with(|board| match board {
-            None => view! { <div class="vacio"><b>"CONECTANDO"</b>"Leyendo el estado de Codex…"</div> }.into_any(),
+            None => view! { <div class="vacio"><b>"CONECTANDO"</b>"Leyendo las sesiones…"</div> }.into_any(),
             Some(b) => panel(b, ctx).into_any(),
         })
     }
@@ -113,7 +113,7 @@ fn panel(b: &Board, ctx: Ctx) -> impl IntoView + use<> {
         </div>
         <div class="atajos">
             <kbd>"j/k"</kbd>"moverse · " <kbd>"f"</kbd><kbd>"Enter"</kbd>"ir a su ventana · "
-            <kbd>"a"</kbd>"cerradas · " <kbd>"1-3"</kbd>"vistas"
+            <kbd>"a"</kbd>"cerradas · " <kbd>"1-5"</kbd>"vistas"
         </div>
     }
 }
@@ -134,7 +134,7 @@ fn limits_panel(limits: &[(String, Limits)], now: f64) -> impl IntoView + use<> 
             <div class="panel dato limites">
                 <div class="k">"Límites de uso"</div>
                 <div class="v">"—"</div>
-                <div class="s">"ninguno activado · elige en Ajustes (4)"</div>
+                <div class="s">"sin datos · se eligen en Ajustes (5)"</div>
             </div>
         }
         .into_any();
@@ -175,7 +175,7 @@ fn alert(needs: &[&Agent], ctx: Ctx) -> impl IntoView + use<> {
 fn list(b: &Board, ctx: Ctx) -> impl IntoView + use<> {
     if b.snapshot.agents.is_empty() {
         return view! {
-            <div class="panel vacio"><b>"SIN AGENTES"</b>"No hay sesiones abiertas. Abre Codex y aparecerán aquí."</div>
+            <div class="panel vacio"><b>"SIN AGENTES"</b>"No hay sesiones abiertas. Abre Claude Code, Codex u OpenCode y aparecerán aquí."</div>
         }
         .into_any();
     }

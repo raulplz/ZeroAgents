@@ -17,15 +17,15 @@ class Falso:
 def test_load_y_set(tmp_path, monkeypatch):
     p = tmp_path / "config.json"
     monkeypatch.setenv("ZEROAGENTS_CONFIG", str(p))
-    assert config.load() == {"agentes": {}, "limites": {}}
+    assert config.load() == {"agentes": {}, "limites": {}, "avisos": {}}
     p.write_text('{"agentes": {"codex": "no", "opencode": false}, "limites": 3}')
     cfg = config.load()
-    assert cfg == {"agentes": {"opencode": False}, "limites": {}}   # solo booleanos
+    assert cfg == {"agentes": {"opencode": False}, "limites": {}, "avisos": {}}   # solo booleanos
     assert config.enabled(cfg, "agentes", "claude-code") and not config.enabled(cfg, "agentes", "opencode")
     config.set_values("limites", {"codex": False})
     assert json.loads(p.read_text())["limites"] == {"codex": False}
     p.write_text("{")
-    assert config.load() == {"agentes": {}, "limites": {}}
+    assert config.load() == {"agentes": {}, "limites": {}, "avisos": {}}
 
 
 def test_monitor_filtra(tmp_path, monkeypatch, capsys):

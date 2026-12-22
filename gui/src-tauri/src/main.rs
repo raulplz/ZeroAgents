@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, State};
 use zeroagents_core::messages::{self, Message};
-use zeroagents_core::model::{Ajustes, Board};
+use zeroagents_core::model::{Ajustes, Board, Uso};
 use zeroagents_core::monitor::Monitor;
 use zeroagents_core::notify::{self, Notifier};
 use zeroagents_core::theme::Theme;
@@ -25,13 +25,15 @@ use zeroagents_core::{focus, paths, store};
 struct App {
     monitor: Mutex<Monitor>,
     show_ended: AtomicBool,
+    /// Los hooks de Claude Code ya notifican (se mira cada pocos segundos).
+    hooks_avisan: AtomicBool,
 }
 
 impl App {
     fn board(&self) -> Board {
         let show_ended = self.show_ended.load(Ordering::Relaxed);
         let snapshot = self.monitor.lock().map(|mut m| m.snapshot(show_ended)).unwrap_or_default();
-        let notifier = "app";
+        let notifier = if self.hooks_avisan.load(Ordering::Relaxed) { "hooks" } else { "app" };
         Board {
             snapshot,
             now: store::now(),
@@ -69,9 +71,9 @@ fn theme() -> Theme {
 /// Mensajes entre agentes de las últimas `hours` horas (0 = todos).
 #[tauri::command]
 async fn agent_messages(hours: f64) -> Result<Vec<Message>, String> {
-    let dir = paths::platform_dir("codex");
     let since = (hours > 0.0).then(|| store::now() - hours * 3600.0);
-    let mut sources = messages::sources(&dir);
+    let mut sources: Vec<PathBuf> =
+        ["claude-code", "codex"].iter().flat_map(|p| messages::sources(&paths::platform_dir(p))).collect();
     sources.extend(work::projects(&paths::state_dir()).iter().map(|d| d.join(messages::PROJECT_LOG)));
     let mut list = messages::load(&sources, since);
     // La interfaz solo enseña los últimos; los textos van íntegros.
@@ -102,9 +104,21 @@ fn zeroagents_cli() -> Option<PathBuf> {
 
 /// `zeroagents ajustes … --json`: el CLI de Python es el dueño de config.json.
 fn ajustes_cli(args: &[&str]) -> Result<Ajustes, String> {
+    cli_json("ajustes", args)
+}
+
+/// Tokens por día, modelo y carpeta. La primera vez lee todos los registros (unos segundos).
+#[tauri::command]
+async fn uso(dias: u32) -> Result<Uso, String> {
+    tauri::async_runtime::spawn_blocking(move || cli_json("uso", &["--dias", &dias.to_string()]))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn cli_json<T: serde::de::DeserializeOwned>(orden: &str, args: &[&str]) -> Result<T, String> {
     let cli = zeroagents_cli().ok_or("No encuentro el comando `zeroagents` (Python).")?;
     let out = Command::new(cli)
-        .arg("ajustes")
+        .arg(orden)
         .args(args)
         .arg("--json")
         .output()
@@ -121,10 +135,10 @@ async fn ajustes() -> Result<Ajustes, String> {
     ajustes_cli(&[])
 }
 
-/// Cambia un ajuste: `seccion` es «agentes» o «limites»; `agente`, la plataforma.
+/// Cambia un ajuste: `seccion` es «agentes», «limites» o «avisos»; `agente`, la plataforma.
 #[tauri::command]
 async fn set_ajuste(seccion: String, agente: String, valor: bool) -> Result<Ajustes, String> {
-    if !matches!(seccion.as_str(), "agentes" | "limites")
+    if !matches!(seccion.as_str(), "agentes" | "limites" | "avisos")
         || agente.is_empty()
         || agente.len() > 32
         || !agente.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
@@ -229,11 +243,12 @@ fn background(handle: AppHandle, app: Arc<App>) {
         let mut themes = zerolayer_theme::ThemeWatcher::new();
         let mut tick = 0u64;
         loop {
+            if tick.is_multiple_of(10) {
+                app.hooks_avisan.store(notify::hooks_notify(&paths::claude_dir()), Ordering::Relaxed);
+            }
             let board = app.board();
-            if board.notifier == "app" {
-                for alert in notifier.check(&board.snapshot.agents, board.now) {
-                    notify::send(&alert.title, &alert.body, alert.urgent);
-                }
+            for alert in notifier.check(&board.snapshot.agents, board.now, board.notifier == "hooks") {
+                notify::send(&alert.title, &alert.body, alert.urgent);
             }
             let _ = handle.emit("board", &board);
             if tick.is_multiple_of(2)
@@ -248,13 +263,18 @@ fn background(handle: AppHandle, app: Arc<App>) {
 }
 
 fn main() {
-    let app = Arc::new(App { monitor: Mutex::new(Monitor::new()), show_ended: AtomicBool::new(false) });
+    let app = Arc::new(App {
+        monitor: Mutex::new(Monitor::new()),
+        show_ended: AtomicBool::new(false),
+        hooks_avisan: AtomicBool::new(notify::hooks_notify(&paths::claude_dir())),
+    });
     tauri::Builder::default()
         .manage(app.clone())
         .invoke_handler(tauri::generate_handler![
             board,
             ajustes,
             set_ajuste,
+            uso,
             set_show_ended,
             focus_agent,
             theme,

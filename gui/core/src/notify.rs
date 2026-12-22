@@ -1,8 +1,8 @@
 //! Notificaciones de escritorio (port de `notify.py`).
 //!
-//! Hoy las manda el hook de Python cuando Claude Code avisa (permiso,
-//! pregunta o un minuto esperando). La GUI solo notifica si esos hooks se
-//! instalaron con `--no-notify`, para no duplicar avisos.
+//! Las de Claude Code las manda su hook de Python (permiso, pregunta o un
+//! minuto esperando). La GUI avisa de las demás plataformas, y también de
+//! Claude Code si sus hooks no notifican, para no duplicar avisos.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -70,10 +70,11 @@ pub const NEED_DELAY_S: f64 = 6.0;
 pub const IDLE_DELAY_S: f64 = 60.0;
 
 impl Notifier {
-    pub fn check(&mut self, agents: &[Agent], now: f64) -> Vec<Alert> {
+    /// `claude_avisa`: sus hooks ya notifican, así que aquí se saltan sus sesiones.
+    pub fn check(&mut self, agents: &[Agent], now: f64, claude_avisa: bool) -> Vec<Alert> {
         let mut out = Vec::new();
         let mut seen = Vec::new();
-        for a in agents.iter().filter(|a| a.alive) {
+        for a in agents.iter().filter(|a| a.alive && !(claude_avisa && a.platform == "claude-code")) {
             let key = match a.status {
                 Status::Permission | Status::Question => {
                     format!("{:?}:{}", a.status, a.attention_msg.as_deref().unwrap_or(""))
@@ -121,24 +122,38 @@ mod tests {
     fn avisa_una_vez_tras_la_espera() {
         let mut n = Notifier::default();
         let list = [agent(Status::Permission, Some("Bash: ls"))];
-        assert!(n.check(&list, 100.0).is_empty());
-        let alerts = n.check(&list, 100.0 + NEED_DELAY_S);
+        assert!(n.check(&list, 100.0, false).is_empty());
+        let alerts = n.check(&list, 100.0 + NEED_DELAY_S, false);
         assert_eq!(alerts.len(), 1);
         assert_eq!(alerts[0].body, "Bash: ls");
-        assert!(n.check(&list, 200.0).is_empty(), "no repite");
+        assert!(n.check(&list, 200.0, false).is_empty(), "no repite");
         // Una petición nueva vuelve a contar.
         let other = [agent(Status::Permission, Some("Write: a.py"))];
-        assert!(n.check(&other, 201.0).is_empty());
-        assert_eq!(n.check(&other, 210.0).len(), 1);
+        assert!(n.check(&other, 201.0, false).is_empty());
+        assert_eq!(n.check(&other, 210.0, false).len(), 1);
     }
 
     #[test]
     fn tu_turno_espera_un_minuto() {
         let mut n = Notifier::default();
         let list = [agent(Status::YourTurn, None)];
-        assert!(n.check(&list, 0.0).is_empty());
-        assert!(n.check(&list, 30.0).is_empty());
-        assert_eq!(n.check(&list, 61.0)[0].body, "Espera tu siguiente mensaje");
+        assert!(n.check(&list, 0.0, false).is_empty());
+        assert!(n.check(&list, 30.0, false).is_empty());
+        assert_eq!(n.check(&list, 61.0, false)[0].body, "Espera tu siguiente mensaje");
+    }
+
+    #[test]
+    fn no_repite_lo_que_ya_avisa_claude() {
+        let mut n = Notifier::default();
+        let mut claude = agent(Status::Permission, Some("Bash: ls"));
+        claude.platform = "claude-code".into();
+        let mut codex = agent(Status::Permission, Some("Bash: pwd"));
+        codex.platform = "codex".into();
+        codex.id = "s2".into();
+        let list = [claude, codex];
+        assert!(n.check(&list, 0.0, true).is_empty());
+        let alerts = n.check(&list, 10.0, true);
+        assert_eq!(alerts.iter().map(|a| a.body.as_str()).collect::<Vec<_>>(), ["Bash: pwd"]);
     }
 
     #[test]

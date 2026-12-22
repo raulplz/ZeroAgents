@@ -9,13 +9,14 @@ use zeroagents_core::theme::Theme;
 
 use crate::tauri::{self, NoArgs};
 use crate::util::{Toast, apply_theme};
-use crate::{ajustes, mensajes, sesiones, work};
+use crate::{ajustes, mensajes, sesiones, uso, work};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
     Sesiones,
     Mensajes,
     Work,
+    Uso,
     Ajustes,
 }
 
@@ -145,7 +146,8 @@ pub fn App() -> impl IntoView {
             "1" | "s" => ctx.tab.set(Tab::Sesiones),
             "2" | "m" => ctx.tab.set(Tab::Mensajes),
             "3" | "w" => ctx.tab.set(Tab::Work),
-            "4" | "," => ctx.tab.set(Tab::Ajustes),
+            "4" | "u" => ctx.tab.set(Tab::Uso),
+            "5" | "," => ctx.tab.set(Tab::Ajustes),
             _ => return,
         }
         e.prevent_default();
@@ -171,7 +173,8 @@ pub fn App() -> impl IntoView {
                     <NavButton tab=Tab::Sesiones label="Sesiones" key="1" icon=ICON_SESIONES badge=Signal::derive(needs) />
                     <NavButton tab=Tab::Mensajes label="Mensajes" key="2" icon=ICON_MENSAJES badge=Signal::derive(|| 0) />
                     <NavButton tab=Tab::Work label="Modo Work" key="3" icon=ICON_WORK badge=Signal::derive(|| 0) />
-                    <NavButton tab=Tab::Ajustes label="Ajustes" key="4" icon=ICON_AJUSTES badge=Signal::derive(|| 0) />
+                    <NavButton tab=Tab::Uso label="Uso" key="4" icon=ICON_USO badge=Signal::derive(|| 0) />
+                    <NavButton tab=Tab::Ajustes label="Ajustes" key="5" icon=ICON_AJUSTES badge=Signal::derive(|| 0) />
                 </nav>
                 <Pie />
             </aside>
@@ -180,6 +183,7 @@ pub fn App() -> impl IntoView {
                     Tab::Sesiones => sesiones::Sesiones().into_any(),
                     Tab::Mensajes => mensajes::Mensajes().into_any(),
                     Tab::Work => work::Work().into_any(),
+                    Tab::Uso => uso::Uso().into_any(),
                     Tab::Ajustes => ajustes::Ajustes().into_any(),
                 }}
             </main>
@@ -191,6 +195,7 @@ pub fn App() -> impl IntoView {
 const ICON_SESIONES: &str = "M3 4h18v6H3zM3 14h18v6H3zM7 7h.01M7 17h.01";
 const ICON_MENSAJES: &str = "M4 5h16v11H9l-5 4zM8 9h8M8 12h5";
 const ICON_AJUSTES: &str = "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4";
+const ICON_USO: &str = "M4 20h16M6 20v-6M11 20V6M16 20v-9";
 const ICON_WORK: &str = "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5";
 
 #[component]
@@ -225,7 +230,7 @@ fn Pie() -> impl IntoView {
     };
     let notifier = move || {
         ctx.board.with(|b| match b.as_ref().map(|b| b.notifier.as_str()) {
-            Some("hooks") => "HOOKS",
+            Some("hooks") => "HOOKS Y APP",
             Some(_) => "ESTA APP",
             None => "—",
         })

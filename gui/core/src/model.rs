@@ -127,6 +127,58 @@ pub struct AjustePlataforma {
     pub agentes: bool,
     /// Si se ven sus límites de 5 h y semanales; `None` si la plataforma no los da.
     pub limites: Option<bool>,
+    /// Si avisa al acercarse a esos límites y al renovarse; `None` si no los da.
+    #[serde(default)]
+    pub avisos: Option<bool>,
+}
+
+/// Tokens sumados de `zeroagents uso`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct Cifras {
+    /// Entrada nueva + escrita en caché.
+    pub entrada: u64,
+    pub salida: u64,
+    /// Contexto releído de la caché.
+    pub cache: u64,
+    pub peticiones: u64,
+}
+
+impl Cifras {
+    pub fn nuevos(&self) -> u64 {
+        self.entrada + self.salida
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UsoDia {
+    /// AAAA-MM-DD, hora local.
+    pub dia: String,
+    #[serde(flatten)]
+    pub cifras: Cifras,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UsoModelo {
+    pub plataforma: String,
+    pub modelo: String,
+    #[serde(flatten)]
+    pub cifras: Cifras,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UsoProyecto {
+    pub carpeta: String,
+    #[serde(flatten)]
+    pub cifras: Cifras,
+}
+
+/// Historial de uso, tal como lo da `zeroagents uso --json`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Uso {
+    pub total: Cifras,
+    pub dias: Vec<UsoDia>,
+    pub modelos: Vec<UsoModelo>,
+    pub proyectos: Vec<UsoProyecto>,
 }
 
 /// Lo que el backend envía a la interfaz cada segundo.
@@ -138,7 +190,7 @@ pub struct Board {
     /// Carpeta personal, para acortar rutas a `~`.
     pub home: String,
     pub show_ended: bool,
-    /// Quién manda las notificaciones: «hooks» (Python) o «app» (esta GUI).
+    /// Quién manda las notificaciones de Claude Code: «hooks» (Python) o «app» (esta GUI).
     pub notifier: String,
 }
 
@@ -152,6 +204,17 @@ mod tests {
         assert!(Status::Working.rank() < Status::YourTurn.rank());
         assert!(Status::Unknown.rank() < Status::Ended.rank());
         assert!(Status::Question.needs_you() && !Status::Working.needs_you());
+    }
+
+    #[test]
+    fn lee_el_uso_de_la_cli() {
+        let uso: Uso = serde_json::from_str(
+            r#"{"actualizado":1.5,"total":{"entrada":3,"salida":2,"cache":9,"peticiones":1},
+                "dias":[{"dia":"2026-12-22","entrada":3,"salida":2,"cache":9,"peticiones":1}],"modelos":[],
+                "proyectos":[{"carpeta":"/w","entrada":3,"salida":2,"cache":9,"peticiones":1}]}"#,
+        )
+        .unwrap();
+        assert_eq!((uso.total.nuevos(), uso.dias[0].cifras.cache, uso.proyectos[0].carpeta.as_str()), (5, 9, "/w"));
     }
 
     #[test]

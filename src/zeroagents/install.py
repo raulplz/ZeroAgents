@@ -93,13 +93,17 @@ def _install(notify: bool, statusline: bool) -> list[str]:
 
     if statusline:
         current = settings.get("statusLine") or {}
+        mark = STATUS_MARK + ("" if notify else " --no-notify")
         if _is_ours(current.get("command", ""), STATUS_MARK):
+            # Se reescribe solo la opción: el resto (la tuya encadenada) queda igual.
+            limpia = current["command"].replace(f"{STATUS_MARK} --no-notify", STATUS_MARK, 1)
+            settings["statusLine"] = {**current, "command": limpia.replace(STATUS_MARK, mark, 1)}
             notes.append("La statusline ya pasaba por ZeroAgents.")
         else:
             record = state_dir() / "install.json"
             record.parent.mkdir(parents=True, exist_ok=True)
             store.write_atomic(record, json.dumps({"original_statusLine": current or None}, indent=2))
-            wrapped = f"{exe}{STATUS_MARK}"
+            wrapped = f"{exe}{mark}"
             if current.get("command"):
                 wrapped += f" --chain {shlex.quote(current['command'])}"
             settings["statusLine"] = {**current, "type": "command", "command": wrapped}

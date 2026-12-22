@@ -195,3 +195,8 @@
   [data-estilo="dot"] .fila-s { border-bottom: 1px dashed var(--borde); }
   [data-estilo="dot"] .cabecera h1 { font-size: calc(var(--px-t) * 2); }
 }
+
+/* uso */
+[data-estilo="dot"] .uso-dias .col, [data-estilo="dot"] .fila-u, [data-estilo="dot"] .fila-u .num,
+[data-estilo="dot"] .fila-u.cab, [data-estilo="dot"] .fila-u.cab .num { font: var(--px-s) var(--letra); letter-spacing: 0; }
+[data-estilo="dot"] .uso-dias .hueco i { background: var(--acento); }
